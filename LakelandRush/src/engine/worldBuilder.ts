@@ -10,7 +10,7 @@ import type {
   WorldChunkData,
 } from '../types/game';
 import { isPointInLake, pointInRing, sampleTerrainHeight } from '../geo/projection';
-import { buildWaterheadShoreDistance, WATERHEAD_WATER_BOUNDS } from './waterhead-water';
+import { buildWaterheadShoreDistance, shorelineDistance, WATERHEAD_WATER_BOUNDS } from './waterhead-water';
 import { buildWaterfrontDetails, groundSurface, WATERHEAD_SIDEWALKS } from './waterfront';
 import { buildSignage } from './signage';
 import {buildGrass} from './grass';
@@ -121,9 +121,10 @@ export function createWorldMaterials(
   const windowGlow = new THREE.MeshStandardMaterial({
     color: 0x334155,
     emissive: 0xf59e0b,
-    emissiveIntensity: 0.15,
-    roughness: 0.18,
-    metalness: 0.6,
+    emissiveIntensity: 0.025,
+    roughness: 0.43,
+    metalness: 0.12,
+    side: THREE.DoubleSide,
   });
 
   const primaryRoad = new THREE.MeshStandardMaterial({
@@ -147,7 +148,7 @@ export function createWorldMaterials(
   });
 
   const footpath = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
+    color: 0xa6a39b,
     map:textures.pavingPathMap,
     roughness: 0.94,
     metalness: 0.0,
@@ -156,7 +157,7 @@ export function createWorldMaterials(
     polygonOffsetUnits: -1,
   });
 
-  const gravelPath=footpath.clone();gravelPath.map=textures.gravelPathMap;
+  const gravelPath=footpath.clone();gravelPath.map=textures.gravelPathMap;gravelPath.color.set(0x827967);
   const pierTimber = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: textures.timberPlankMap,
@@ -208,11 +209,12 @@ export function createWorldMaterials(
   // Animated Lake Windermere Water Material using MeshStandardMaterial + onBeforeCompile
   const waterUniforms: WorldMaterials['waterUniforms'] = { uTime: { value: 0 }, shoreMap: { value: null } };
   const waterMat = new THREE.MeshStandardMaterial({
-    color: 0x1c3940,
-    roughness: 0.29,
-    metalness: 0.19,
-    transparent: true,
-    opacity: 0.9,
+    color: 0x163b42,
+    roughness: 0.39,
+    metalness: 0.02,
+    envMapIntensity: .28,
+    transparent: false,
+    opacity: 1,
   });
   waterMat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = waterUniforms.uTime;
@@ -237,14 +239,13 @@ export function createWorldMaterials(
                         cos(vWorldPos.x * 0.07 - vWorldPos.z * 0.18 - uTime * 1.3);
         vec3 viewDir = normalize(cameraPosition - vWorldPos);
         float grazing = pow(1.0 - clamp(viewDir.y, 0.0, 1.0), 4.0);
-        vec3 reflectedSky = mix(vec3(.090,.151,.167),vec3(.27,.37,.39),
-                                .5 + .5*sin(vWorldPos.x*.061 + vWorldPos.z*.098 + shimmer*.45));
+        vec3 reflectedSky = mix(vec3(.035,.085,.105),vec3(.115,.20,.235),.5+.5*shimmer);
         vec2 shoreUv = (vWorldPos.xz-shoreBounds.xy)/shoreBounds.zw;
         float inBounds = step(0.0,shoreUv.x)*step(shoreUv.x,1.0)*step(0.0,shoreUv.y)*step(shoreUv.y,1.0);
         float proximity = texture2D(shoreMap,shoreUv).r;
         float shallows = inBounds*(1.0-smoothstep(.0,.50,proximity));
-        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.106,.104,.060),shallows*.77);
-        diffuseColor.rgb = mix(diffuseColor.rgb, reflectedSky, grazing * .73);
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.055,.092,.065),shallows*.63);
+        diffuseColor.rgb = mix(diffuseColor.rgb, reflectedSky, grazing * .62);
         diffuseColor.rgb += vec3(0.003, 0.008, 0.010) * shimmer;
         `,
       ).replace(
@@ -256,7 +257,7 @@ export function createWorldMaterials(
           sin(vWorldPos.z * 1.65 - vWorldPos.x * 1.01 - uTime * 1.1)
         );
         wave += vec2(sin(vWorldPos.z*2.97+uTime*1.96),cos(vWorldPos.x*3.83-uTime*1.6))*.37;
-        normal = normalize(normal + mat3(viewMatrix) * vec3(wave.x, 0.0, wave.y) * 0.036);
+        normal = normalize(normal + mat3(viewMatrix) * vec3(wave.x, 0.0, wave.y) * 0.052);
         `,
       );
   };
@@ -369,7 +370,7 @@ export function buildTerrainAndWaterMeshes(
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const cShore = new THREE.Color(0xb9ae93);
-  const cValley = new THREE.Color(0xd5d4b5);
+  const cValley = new THREE.Color(0xb8bc96);
   const cHeather = new THREE.Color(0x6e5f3e);
   const cCrag = new THREE.Color(0x666e75);
   const cBed = new THREE.Color(0x1f3640);
@@ -379,6 +380,7 @@ export function buildTerrainAndWaterMeshes(
     for (const [x, z] of ring) shoreBounds.expandByPoint(new THREE.Vector2(x, z));
   }
 
+  const shoreNear=shorelineDistance(lake,12);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
@@ -388,7 +390,8 @@ export function buildTerrainAndWaterMeshes(
 
     if (inLake) {
       // Carve natural lakebed below 0m water surface
-      h = Math.min(-2.8, h - 4.0);
+      const near=shoreNear(x,z);
+      h = near<12 ? THREE.MathUtils.lerp(-.08,-2.8,THREE.MathUtils.smoothstep(near,0,12)) : Math.min(-2.8,h-4);
       tmpColor.copy(cBed);
     } else {
       // Keep dry land subtly above water datum so shoreline is crisp
@@ -403,6 +406,7 @@ export function buildTerrainAndWaterMeshes(
         tmpColor.copy(cCrag);
       }
     }
+    if(!inLake){const variation=1+.055*Math.sin(x*.024+z*.009)*Math.cos(z*.019-x*.013)+.025*Math.sin(x*.095+z*.072);tmpColor.multiplyScalar(variation);}
     pos.setY(i, h);
     colors[i * 3] = tmpColor.r;
     colors[i * 3 + 1] = tmpColor.g;
@@ -663,10 +667,25 @@ function buildLakelandBuildingGeometries(
     b.cz - Math.sin(yaw) * (spanX * 0.22),
   );
 
-  // Subtle exterior window band on upper wall
-  const winBand = new THREE.BoxGeometry(spanX * 0.72, 0.75, spanZ * 0.72);
-  winBand.rotateY(yaw);
-  winBand.translate(b.cx, baseTerrainY + wallH * 0.62, b.cz);
+  // Sparse generic glazing follows the footprint, without changing authored facades.
+  const wp:number[]=[],wu:number[]=[];
+  let area=0;for(let i=0;i<b.pts.length;i++){const a=b.pts[i],q=b.pts[(i+1)%b.pts.length];area+=a[0]*q[1]-q[0]*a[1];}
+  const floors=Math.max(1,Math.min(4,Math.floor(wallH/2.8)));
+  for(let i=0;i<b.pts.length&&wp.length<48*18;i++){
+    const a=b.pts[i],q=b.pts[(i+1)%b.pts.length],dx=q[0]-a[0],dz=q[1]-a[1],len=Math.hypot(dx,dz);
+    if(len<2.2)continue;
+    const ux=dx/len,uz=dz/len,sign=area>=0?1:-1,nx=uz*sign,nz=-ux*sign;
+    const bays=Math.min(6,Math.max(1,Math.floor(len/3.1))),width=Math.min(.92,len/bays*.42);
+    for(let k=0;k<bays&&wp.length<48*18;k++)for(let f=0;f<floors&&wp.length<48*18;f++){
+      const d=(k+.5)*len/bays,x=b.cx+a[0]+ux*d+nx*.035,z=b.cz+a[1]+uz*d+nz*.035,y=baseTerrainY+(f+.55)*wallH/floors;
+      const l=[x-ux*width/2,y-.48,z-uz*width/2],r=[x+ux*width/2,y-.48,z+uz*width/2],lt=[l[0],y+.48,l[2]],rt=[r[0],y+.48,r[2]];
+      const verts=area>=0?[l,r,lt,r,rt,lt]:[r,l,rt,l,lt,rt];
+      for(const v of verts)wp.push(...v);wu.push(0,0,1,0,0,1,1,0,1,1,0,1);
+    }
+  }
+  const winBand=new THREE.BufferGeometry();
+  winBand.setAttribute('position',new THREE.Float32BufferAttribute(wp,3));
+  winBand.setAttribute('uv',new THREE.Float32BufferAttribute(wu,2));winBand.computeVertexNormals();
 
   const roofCap = roofPrism.index ? roofPrism.toNonIndexed() : roofPrism;
   const chimneyFaces = chimney.toNonIndexed();
@@ -1109,15 +1128,18 @@ export function buildChunkGroup(
   };
 
   for (const wl of chunk.woodlands) {
-    const count = Math.min(18, Math.max(4, Math.floor(wl.pts.length * 1.4)));
-    for (let i = 0; i < count; i++) {
-      const tx = wl.cx + (rand() - 0.5) * 64;
-      const tz = wl.cz + (rand() - 0.5) * 64;
-      if (isPointInLake(lake, tx, tz)) continue;
-      const ty = sampleTerrainHeight(terrain, tx, tz);
-      if (ty < 0.8 || ty > 240) continue;
-      if (isBlockedForTree(tx, tz)) continue;
-      pushTree(tx, tz, ty, 0.8 + rand() * 0.55, rand());
+    if(wl.pts.length<3)continue;
+    const minX=Math.max(chunk.cx*500,Math.min(...wl.pts.map(p=>p[0]))),maxX=Math.min((chunk.cx+1)*500,Math.max(...wl.pts.map(p=>p[0])));
+    const minZ=Math.max(chunk.cz*500,Math.min(...wl.pts.map(p=>p[1]))),maxZ=Math.min((chunk.cz+1)*500,Math.max(...wl.pts.map(p=>p[1])));
+    if(maxX<=minX||maxZ<=minZ)continue;
+    const count=Math.min(32,Math.max(4,Math.floor((maxX-minX)*(maxZ-minZ)/240)));
+    let accepted=0;
+    for(let i=0;i<count*4&&accepted<count&&conifers.length+broadleafs.length<64;i++){
+      const tx=minX+rand()*(maxX-minX),tz=minZ+rand()*(maxZ-minZ);
+      if(!pointInRing(tx,tz,wl.pts)||isPointInLake(lake,tx,tz)||isBlockedForTree(tx,tz))continue;
+      if(conifers.some(p=>Math.hypot(p.x-tx,p.z-tz)<3.2)||broadleafs.some(p=>Math.hypot(p.x-tx,p.z-tz)<3.2))continue;
+      const ty=surfaceGround(tx,tz);if(ty<.8||ty>240)continue;
+      pushTree(tx,tz,ty,.8+rand()*.65,rand()*.82);accepted++;
     }
   }
 
@@ -1129,7 +1151,7 @@ export function buildChunkGroup(
     const tx = chunkMinX + 25 + rand() * 450;
     const tz = chunkMinZ + 25 + rand() * 450;
     if (isPointInLake(lake, tx, tz)) continue;
-    const ty = sampleTerrainHeight(terrain, tx, tz);
+    const ty = surfaceGround(tx, tz);
     if (ty < 1.2 || ty > 220) continue;
     if (isBlockedForTree(tx, tz)) continue;
     pushTree(tx, tz, ty, 0.85 + rand() * 0.5, rand());
@@ -1141,9 +1163,9 @@ export function buildChunkGroup(
   if (conifers.length > 0) {
     const trunkGeo = new THREE.CylinderGeometry(0.16, 0.28, 2.4, 6);
     trunkGeo.translate(0, 1.2, 0);
-    const tier1 = new THREE.ConeGeometry(1.7, 2.8, 7);
+    const tier1 = new THREE.ConeGeometry(1.7, 2.8, 10,2);
     tier1.translate(0, 3.0, 0);
-    const tier2 = new THREE.ConeGeometry(1.25, 2.6, 7);
+    const tier2 = new THREE.ConeGeometry(1.25, 2.6, 10,2);
     tier2.translate(0, 4.5, 0);
     const crownGeo = mergeGeometries([tier1, tier2], false)!;
     tier1.dispose();
@@ -1177,10 +1199,10 @@ export function buildChunkGroup(
     const trunkGeo = new THREE.CylinderGeometry(0.18, 0.3, 2.2, 6);
     trunkGeo.translate(0, 1.1, 0);
     const b1 = new THREE.IcosahedronGeometry(1.45, 2);
-    b1.translate(0, 3.3, 0);
-    const b2 = new THREE.IcosahedronGeometry(1.05, 1);
-    b2.translate(0.55, 2.9, 0.35);
-    const b3 = new THREE.IcosahedronGeometry(1.12, 1);
+    b1.scale(1.14,1.08,.88);b1.translate(0, 3.3, 0);
+    const b2 = new THREE.IcosahedronGeometry(1.05, 2);
+    b2.scale(1.15,.85,1);b2.translate(.72, 2.9, .42);
+    const b3 = new THREE.IcosahedronGeometry(1.12, 2);
     b3.scale(.92,1.15,.94);b3.translate(-.55,3.15,-.32);
     const crownGeo = mergeGeometries([b1, b2,b3], false)!;
     b3.dispose();

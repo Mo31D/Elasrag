@@ -23,3 +23,9 @@ test('roof hips only on convex footprints; signs have independent readable faces
  assert.equal(convexFootprint([[0,0],[4,0],[4,5],[2,2],[0,5]]),false);
  assert.deepEqual(boardFaces(false).map(f=>f.yaw),[0,Math.PI]);assert.equal(boardFaces(true)[1].reverse,true);
 });
+
+test('implausible source widths cannot create oversized footpaths or lanes',()=>{
+ const r:RoadFeature={id:1,kind:'footpath',widthM:30,pts:[[0,0],[0,20]]};
+ assert.equal(displayHalfWidth(r),1.8);assert.equal(displayHalfWidth({...r,widthM:1.6}),.8);
+ assert.equal(displayHalfWidth({...r,kind:'lane'}),4);
+});

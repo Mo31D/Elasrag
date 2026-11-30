@@ -4,7 +4,9 @@ type P=[number,number];
 // They are not measured carriageway widths. Keep source coordinates and OSM IDs unchanged.
 const compstonHalfWidth:Readonly<Record<number,number>>={32132710:2.9,561321008:1.8,561321009:3.0,4600162:2.9,4600163:2.9};
 export function displayHalfWidth(r:RoadFeature):number{
- return r.widthM&&r.widthM>0?r.widthM/2:compstonHalfWidth[r.id]??(r.kind==='primary'?4.4:r.kind==='secondary'?3.4:r.kind==='lane'?2.6:r.kind==='railway'?1.5:r.sidewalk?.85:1.35);
+ const fallback=compstonHalfWidth[r.id]??(r.kind==='primary'?4.4:r.kind==='secondary'?3.4:r.kind==='lane'?2.6:r.kind==='railway'?1.5:r.sidewalk?.85:1.05);
+ const max=r.kind==='primary'?7:r.kind==='secondary'?5.5:r.kind==='lane'?4:r.kind==='footpath'?(r.sidewalk?1.5:1.8):2;
+ return typeof r.widthM==='number'&&Number.isFinite(r.widthM)&&r.widthM>0?Math.max(.35,Math.min(max,r.widthM/2)):fallback;
 }
 export function roadSurface(r:RoadFeature):'marked'|'asphalt'|'paving'|'gravel'|'railway'{
  if(r.kind==='railway')return 'railway';

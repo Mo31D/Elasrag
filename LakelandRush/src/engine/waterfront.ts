@@ -178,11 +178,11 @@ export function buildWaterfrontDetails(ground: Ground, inLake: (x: number, z: nu
       for (let j = 0; j < 13; j++) {
         const angle = j * 2.4 + object.id % 7;
         const size = height * (.155 + (j % 4) * .016);
-        const crown = new THREE.IcosahedronGeometry(size, 1);
+        const crown = new THREE.IcosahedronGeometry(size, 2);
         const verts = crown.attributes.position;
         for (let v = 0; v < verts.count; v++) {
           const px = verts.getX(v), py = verts.getY(v), pz = verts.getZ(v);
-          const k = 1 + Math.sin(px*16 + py*12 + pz*9) * .115;
+          const k = 1 + Math.sin(px*16 + py*12 + pz*9) * .065;
           verts.setXYZ(v, px*k, py*k, pz*k);
         }
         crown.computeVertexNormals();

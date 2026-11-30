@@ -35,3 +35,25 @@ export function buildWaterheadShoreDistance(lake: LakeData | null) {
   texture.needsUpdate = true;
   return texture;
 }
+
+// Bounded spatial index; the shore position is preserved and no bathymetry is implied.
+export function shorelineDistance(lake:LakeData|null,radius=12){
+ const cell=32,buckets=new Map<string,Array<[number,number,number,number]>>();
+ for(const ring of [...(lake?.outerRings??[]),...(lake?.innerRings??[])])for(let i=0;i<ring.length;i++){
+  const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length];
+  if(ax===bx&&az===bz)continue;
+  const seg:[number,number,number,number]=[ax,az,bx,bz];
+  for(let x=Math.floor((Math.min(ax,bx)-radius)/cell);x<=Math.floor((Math.max(ax,bx)+radius)/cell);x++)
+   for(let z=Math.floor((Math.min(az,bz)-radius)/cell);z<=Math.floor((Math.max(az,bz)+radius)/cell);z++){
+    const key=x+':'+z,arr=buckets.get(key)??[];arr.push(seg);buckets.set(key,arr);
+   }
+ }
+ return (x:number,z:number)=>{
+  let best=radius*radius;
+  for(const [ax,az,bx,bz] of buckets.get(Math.floor(x/cell)+':'+Math.floor(z/cell))??[]){
+   const dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));
+   best=Math.min(best,(x-ax-dx*t)**2+(z-az-dz*t)**2);
+  }
+  return Math.sqrt(best);
+ };
+}
