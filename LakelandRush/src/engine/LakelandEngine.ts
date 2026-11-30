@@ -1050,12 +1050,16 @@ export class LakelandEngine {
     this.playerX=pose.x;this.playerY=pose.y+m.boat.root.position.y*(1-m.state.extension);this.playerZ=pose.z;this.playerHeading=m.boat.yaw;this.exploreSpeed=m.boat.speed;this.totalDistanceM+=Math.hypot(old.x-m.boat.x,old.z-m.boat.z);
     this.runner.root.position.set(this.playerX,this.playerY,this.playerZ);this.runner.root.rotation.set(0,this.playerHeading,pose.roll);this.runner.root.visible=true;this.runner.contactShadow.visible=false;
     animateRunnerRig(this.runner,{stridePhase:0,speedMps:0,isAirborne:false,isSliding:false,isGrinding:false,steerTilt:0,squashY:1,time:this.elapsedTime,dt,waterMode:'land'});
-    this.runner.leftArm.rotation.set(-.35,0,.9*m.state.extension);this.runner.rightArm.rotation.set(-.35,0,-.9*m.state.extension);
-    this.runner.leftLeg.rotation.x=-.22*m.state.extension;this.runner.rightLeg.rotation.x=-.22*m.state.extension;
-    const driver=m.boat.hull.localToWorld(new THREE.Vector3(.35,.50,.20));this.pedestrians?.attendant.setBoatDriver(driver,m.boat.yaw+Math.PI);
+    const airborneBlend=THREE.MathUtils.smoothstep(m.state.extension,.015,.20);
+     this.runner.bodyPivot.position.y=THREE.MathUtils.lerp(.12,.88,airborneBlend);
+     this.runner.bodyPivot.rotation.set(0,0,0);
+     this.runner.leftArm.rotation.set(THREE.MathUtils.lerp(.45,-.35,airborneBlend),0,.85*airborneBlend);this.runner.rightArm.rotation.set(THREE.MathUtils.lerp(.45,-.35,airborneBlend),0,-.85*airborneBlend);
+    this.runner.leftLeg.rotation.set(THREE.MathUtils.lerp(1.12,.22,airborneBlend),0,0);this.runner.rightLeg.rotation.copy(this.runner.leftLeg.rotation);
+    // Hip .80m above rig origin; seat surface .46m above hull.
+     const driver=m.boat.hull.localToWorld(new THREE.Vector3(.35,-.34,.20));this.pedestrians?.attendant.setBoatDriver(driver,m.boat.yaw+Math.PI);
     m.visual.update(m.boat,m.state,this.runner.root.position,pose.roll,this.exploreFirst,this.elapsedTime);
     this.isGrounded=m.state.extension<.035;
-    this.waterEffectTimer-=dt;if(m.boat.speed>.3&&this.waterEffectTimer<=0){this.waterEffectTimer=.18;this.waterRipples?.emit(m.boat.x+Math.sin(m.boat.yaw)*2.8,m.boat.z+Math.cos(m.boat.yaw)*2.8,2,.48,m.boat.yaw);}
+    this.waterEffectTimer-=dt;if(m.boat.speed>.3&&this.waterEffectTimer<=0){this.waterEffectTimer=.18;const sx=m.boat.x+Math.sin(m.boat.yaw)*2.8,sz=m.boat.z+Math.cos(m.boat.yaw)*2.8;if(this.region.isInWater(sx,sz)){this.waterRipples?.emit(sx,sz,2.2,.60,m.boat.yaw);this.emitParticles(sx,.055,sz,2,0xd5e8eb,.45);}}
     this.sound.setShoreFactor(1);this.sound.setGameplayState(true,m.boat.speed,false);this.updateChaseCamera(dt,this.exploreSpeed);void this.updateChunkStreaming(m.boat.x,m.boat.z,false);
     this.hudThrottleTimer+=dt;if(this.hudThrottleTimer>=.08){this.hudThrottleTimer=0;this.pushHudSnapshot();}
   }

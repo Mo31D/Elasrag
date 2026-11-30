@@ -11,12 +11,12 @@ export class WaterRipples {
   }
  }
  emit(x:number,z:number,radius:number,stretch=1,yaw=0){
-  const p=this.slots[this.cursor++%this.slots.length];p.age=0;p.life=1.3;p.radius=radius;p.stretch=stretch;
-  p.mesh.position.set(x,.035,z);p.mesh.rotation.set(-Math.PI/2,0,yaw);p.mesh.scale.set(radius*.28,radius*.28*stretch,1);p.mesh.material.opacity=.32;p.mesh.visible=true;
+  const p=this.slots[this.cursor++%this.slots.length];p.age=0;p.life=1.65;p.radius=radius;p.stretch=stretch;
+  p.mesh.position.set(x,.035,z);p.mesh.rotation.set(-Math.PI/2,0,yaw);p.mesh.scale.set(radius*.28,radius*.28*stretch,1);p.mesh.material.opacity=.40;p.mesh.visible=true;
  }
  update(dt:number){
   for(const p of this.slots){if(!p.mesh.visible)continue;p.age+=dt;const t=p.age/p.life;if(t>=1){p.mesh.visible=false;continue;}
-   const size=p.radius*(.28+t);p.mesh.scale.set(size,size*p.stretch,1);p.mesh.material.opacity=.32*(1-t)*(1-t);
+   const size=p.radius*(.28+t);p.mesh.scale.set(size,size*p.stretch,1);p.mesh.material.opacity=.40*(1-t)*(1-t);
   }
  }
  dispose(){for(const p of this.slots){this.scene.remove(p.mesh);p.mesh.material.dispose();}this.geometry.dispose();}

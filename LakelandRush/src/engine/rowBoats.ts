@@ -30,9 +30,9 @@ export function createRowBoats(scene:THREE.Scene,wet:(x:number,z:number)=>boolea
    for(const s of [-.95,.38,1.31]){box(hull,1.24,.07,.29,0,.34,s,wood);for(const side of [-1,1])box(hull,.055,.25,.05,side*.49,.18,s,dark);}
    for(const side of [-1,1]){
     for(let i=0;i<5;i++){const zz=-1.25+i*.59;bar(hull,new THREE.Vector3(side*.55,-.03,zz),new THREE.Vector3(side*.77,.42,zz),.025,varnish);}
-    const pivot=new THREE.Group();pivot.position.set(side*.79,.51,.08);hull.add(pivot);oars.push(pivot);
+    const pivot=new THREE.Group();pivot.position.set(side*.79,.53,.73);hull.add(pivot);oars.push(pivot);
     bar(pivot,new THREE.Vector3(-side*.55,0,0),new THREE.Vector3(side*1.45,0,0),.028,wood);
-    const blade=box(pivot,.49,.035,.21,side*1.62,0,0,varnish);blade.rotation.y=side*.08;box(hull,.085,.12,.09,side*.79,.48,.08,metal);
+    const blade=box(pivot,.49,.035,.21,side*1.62,0,0,varnish);blade.rotation.y=side*.08;box(hull,.085,.12,.09,side*.79,.50,.73,metal);
    }
    // Bow eye and short neatly coiled painter.
    const eye=new THREE.Mesh(new THREE.TorusGeometry(.08,.014,6,14),metal);eye.position.set(0,.45,-2.17);hull.add(eye);
@@ -72,11 +72,14 @@ export function animateBoat(b:RowBoat,t:number,dt:number,occupied:boolean,steer=
  const moving=occupied&&Math.abs(b.speed)>.08;if(moving)b.phase+=dt*(1.7+Math.abs(b.speed)*.55);
  b.root.position.set(b.x,boatFloatOffset(b.kind)+Math.sin(t*1.4+b.x)*.035,b.z);b.root.rotation.y=b.yaw;b.hull.rotation.set(Math.sin(t*1.1+b.z)*.025,0,Math.sin(t*1.6+b.x)*.035-steer*Math.min(.055,Math.abs(b.speed)*.012));
  if(b.wheel)b.wheel.rotation.z=steer*.65;
- for(let i=0;i<b.oars.length;i++){const side=i===0?-1:1;b.oars[i].rotation.set(0,side*(moving?Math.sin(b.phase)*.56:.22),side*(moving?-.22-Math.cos(b.phase)*.20:.06));}
+ for(let i=0;i<b.oars.length;i++){const side=i===0?-1:1;b.oars[i].rotation.set(0,side*(moving?Math.sin(b.phase)*.35:.12),side*(moving?-.22-Math.cos(b.phase)*.20:.06));}
 }
 export function seatAvatar(rig:RunnerRig,b:RowBoat){
  const motor=b.kind==='motorboat';b.hull.updateWorldMatrix(true,true);
  rig.root.position.copy(b.hull.localToWorld(motor?new THREE.Vector3(.35,boatSeatHeight(b.kind),.20):new THREE.Vector3(0,boatSeatHeight(b.kind),.38)));rig.root.rotation.set(0,b.yaw+(motor?0:Math.PI),0);
+ rig.bodyPivot.position.y=.12;
+ rig.bodyPivot.rotation.set(motor?0:Math.sin(b.phase)*.075,0,0);
+ rig.leftLeg.rotation.set(1.12,0,-.06);rig.rightLeg.rotation.set(1.12,0,.06);
  rig.root.updateMatrixWorld(true);
  for(let i=0;i<2;i++){
   const side=i===0?-1:1,arm=i===0?rig.rightArm:rig.leftArm;

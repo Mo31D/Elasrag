@@ -217,8 +217,8 @@ export function animateRunnerRig(
     rig.headGroup.rotation.x=swimming?1.10:0;
     rig.leftArm.rotation.set(swimming?(moving?-.9+Math.sin(phase)*1.7:-.4):-.9,0,swimming?-.25:-.25);
     rig.rightArm.rotation.set(swimming?(moving?-.9-Math.sin(phase)*1.7:-.4):-.9,0,.25);
-    rig.leftLeg.rotation.set(swimming?(moving?Math.sin(phase*2)*.28:0):-1.4,0,0);
-    rig.rightLeg.rotation.set(swimming?(moving?-Math.sin(phase*2)*.28:0):-1.4,0,0);
+    rig.leftLeg.rotation.set(swimming?(moving?Math.sin(phase*2)*.28:0):1.12,0,0);
+    rig.rightLeg.rotation.set(swimming?(moving?-Math.sin(phase*2)*.28:0):1.12,0,0);
     rig.scarfTail.rotation.x=.1;return;
   }
   if(params.flying){

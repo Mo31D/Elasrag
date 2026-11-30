@@ -20,3 +20,8 @@ test('early return shortens trip, persistent blockage reels in',()=>{
  for(let i=0;i<400&&q.phase!=='completed';i++)q=stepFlight(p,q,.04,0,()=>false);
  assert.equal(q.phase,'completed');assert.equal(q.interrupted,true);assert.equal(q.extension,0);
 });
+
+test('passenger starts on aft bench before canopy extension',()=>{
+ const p=planFlight(origin,wet)!,s=createFlight(p),b=boatPose(p,s),q=passengerPose(b,s);
+ assert.ok(Math.abs(Math.hypot(q.x-b.x,q.z-b.z)-2.18)<1e-6);assert.equal(q.y,.64);
+});

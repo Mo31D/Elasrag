@@ -64,6 +64,6 @@ export function stepFlight(p:Plan,previous:Flight,dt:number,steer:number,wet:(x:
  return s;
 }
 export function passengerPose(b:BoatMotion,s:Flight){
- const e=s.extension,back=1.62+30*e,side=s.swing,sy=Math.sin(b.yaw),cy=Math.cos(b.yaw);
- return {x:b.x+sy*back+cy*side,y:.61+29*e,z:b.z+cy*back-sy*side,roll:-side*.045};
+ const e=s.extension,back=2.18+29.4*e,side=s.swing,sy=Math.sin(b.yaw),cy=Math.cos(b.yaw);
+ return {x:b.x+sy*back+cy*side,y:.64+29*e,z:b.z+cy*back-sy*side,roll:-side*.045};
 }
