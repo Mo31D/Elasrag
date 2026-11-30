@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { stockGhyllProfile, BRIDGE_HOUSE_ID } from '../geo/stockGhyll';
+import { buildStockGhyll } from './stockGhyll';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type {
   BuildingFeature,
@@ -289,16 +291,17 @@ function insertDetail(coarse: number[], fine: number[]): number[] {
   ];
 }
 
-function terrainGeometry(terrain: TerrainGridData | null): THREE.BufferGeometry {
+function terrainGeometry(terrain: TerrainGridData | null, stream:ReturnType<typeof stockGhyllProfile>): THREE.BufferGeometry {
   const coarseX = coordinateAxis(terrain?.minX ?? -3500, terrain?.maxX ?? 5000, 150);
   const coarseZ = coordinateAxis(terrain?.minZ ?? -3000, terrain?.maxZ ?? 17500, 260);
   const detail = terrain?.detail;
   const fineX = detail
     ? insertDetail(coarseX, coordinateAxis(detail.minX, detail.maxX, detail.cols - 1))
     : coarseX;
-  const rows = detail
+  const originalRows = detail
     ? insertDetail(coarseZ, coordinateAxis(detail.minZ, detail.maxZ, detail.rows - 1))
     : coarseZ;
+  const rows=[...new Set([...originalRows,...stream.rows])].sort((a,b)=>a-b);
   const positions: number[] = [];
   const indices: number[] = [];
   const uv: number[] = [];
@@ -306,7 +309,9 @@ function terrainGeometry(terrain: TerrainGridData | null): THREE.BufferGeometry 
   let previousStart = 0;
   for (const z of rows) {
     const start = positions.length / 3;
-    const axis = detail && z >= detail.minZ && z <= detail.maxZ ? fineX : coarseX;
+    const originalAxis = detail && z >= detail.minZ && z <= detail.maxZ ? fineX : coarseX;
+    const extra=stream.columns(z);
+    const axis=extra.length?[...new Set([...originalAxis,...extra])].sort((a,b)=>a-b):originalAxis;
     for (const x of axis) {
       positions.push(x, 0, z);
       uv.push(x/3,z/3);
@@ -351,7 +356,8 @@ export function buildTerrainAndWaterMeshes(
   lake: LakeData | null,
   materials: WorldMaterials,
 ): { terrainMesh: THREE.Group; waterMesh: THREE.Mesh; surfaceAt:Ground } {
-  const geo = terrainGeometry(terrain);
+  const stream=stockGhyllProfile(lake,terrain);
+  const geo = terrainGeometry(terrain,stream);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const cShore = new THREE.Color(0xb9ae93);
@@ -378,7 +384,7 @@ export function buildTerrainAndWaterMeshes(
       tmpColor.copy(cBed);
     } else {
       // Keep dry land subtly above water datum so shoreline is crisp
-      h = Math.max(0.45, h);
+      h = Math.max(0.45, stream.carved(x,z,h));
       if (h < 3.2) {
         tmpColor.copy(cShore).lerp(cValley, (h - 0.35) / 2.85);
       } else if (h < 75) {
@@ -425,6 +431,7 @@ export function buildTerrainAndWaterMeshes(
     mesh.receiveShadow = true;
     terrainMesh.add(mesh);
   }
+  terrainMesh.add(buildStockGhyll(stream));
   const sample=triangleGround(pos,index);
   geo.dispose();
 
@@ -694,7 +701,8 @@ export function buildChunkGroup(
     (x, z) => Math.max(.45, surfaceGround(x,z)), (x, z) => isPointInLake(lake, x, z),materials.countryLane.map,
   ) : null;
   if (waterfront) group.add(waterfront.group);
-  const grass=buildGrass(chunk,surfaceGround,(x,z)=>isPointInLake(lake,x,z));group.add(grass.group);
+  const localStream=chunk.key==='0_-4'||chunk.key==='-1_-4'||chunk.key==='1_-4'?stockGhyllProfile(lake,terrain):null;
+  const grass=buildGrass(chunk,surfaceGround,(x,z)=>isPointInLake(lake,x,z)||(localStream?.nearest(x,z)?.distance??Infinity)<2.5);group.add(grass.group);
   const disposables: THREE.BufferGeometry[] = [];
   const colliders: BuiltChunkResult['colliders'] = [];
   const grindSegments: BuiltChunkResult['grindSegments'] = [];
@@ -739,7 +747,7 @@ export function buildChunkGroup(
       const authoredGround = buildingAssetMetadata.find(entry => entry.buildingId === b.id)?.groundElevationM;
       const ground = authoredGround == null ? sampleTerrainHeight(terrain, b.cx, b.cz)
         : authoredGround - (terrain?.lakeDatumM ?? 39);
-      model.position.set(b.cx, Math.max(.45, ground), b.cz);
+      model.position.set(b.cx, Math.max(.45, b.id===BRIDGE_HOUSE_ID&&localStream?.points.length?localStream.bridgeBase():ground), b.cz);
       model.traverse(object => {
         if (object instanceof THREE.Mesh) {
           object.castShadow = true;
@@ -770,7 +778,7 @@ export function buildChunkGroup(
       else if(plan){facadePlans.set(b.id,plan);built.windowGeo.dispose();}
       else windows.push(built.windowGeo);
     }
-    if (b.id !== 658735202 || !asset) colliders.push({ ...built.bounds, ...(coffee&&b.id===PET_SHOP_ID?{topY:new THREE.Box3().setFromObject(coffee.group).max.y}:{}), roofAt, isRoof:true, outline: b.pts.map(([x, z]) => [x + b.cx, z + b.cz]) });
+    if (b.id !== 658735202 || !asset) colliders.push({ ...built.bounds, ...(b.id===BRIDGE_HOUSE_ID&&asset&&localStream?.points.length?{topY:localStream.bridgeBase()+6.26}:{}), ...(coffee&&b.id===PET_SHOP_ID?{topY:new THREE.Box3().setFromObject(coffee.group).max.y}:{}), roofAt, isRoof:true, outline: b.pts.map(([x, z]) => [x + b.cx, z + b.cz]) });
   }
 
   if (chunk.key === '0_-4') {
