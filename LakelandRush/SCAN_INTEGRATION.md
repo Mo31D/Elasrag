@@ -1,6 +1,9 @@
-# Real-world scan integration
-The owner uploaded references/LakelandRush_scan_integration.zip (Git blob a1fc8777c6702d5246066cf11d9379544cb9f407). The Pages build checks its SHA256, validates GLB headers and asset hashes, extracts only allowlisted files and bundles the model review page using the installed Three.js. No script from the archive is executed. Assets remain under public/regions/windermere/scans and are staged into regions by the existing publisher.
+# Real-world scan integration — direct game release
 
-Playable scan: open /LakelandRush/?scanPreview=bridge-house, choose Free Roam, open map and select Bridge House. The scan uses the mapped OSM building ID 389884072 and the Stock Ghyll terrain adjustment. Default mode keeps the previous building; this is deliberate until visual alignment and arch clearance are confirmed. If loading fails the old asset is used. Collision remains the existing footprint/roof approximation; under-arch traversal is not implemented.
- 
-The scan review page lists six models with credits. Roman Fort and Strong Room still require survey registration, High Sweden Bridge requires new GIS coverage, falcon needs a rig, and the animated coffee maker needs a venue and scale. Area 3 is incomplete; noncommercial scans remain excluded. No invented locations or production-approval claims.
+The owner requested normal production gameplay rather than a separate preview. The registered photogrammetry model for Bridge House (OSM 389884072) is now loaded by default, without a query parameter. If loading fails, the previous authored model is retained as fallback. Stock Ghyll terrain integration is unchanged. The registration is still provisional: yaw has a possible 180-degree ambiguity, the scanned surroundings may overlap terrain, and arch clearance and under-arch player collision have not been field-tested. No final geographic certification is claimed.
+
+The source scan is CC BY 4.0, CT Aerial Surveys, https://sketchfab.com/3d-models/bridge-house-312cdbb9d9194c1fbf98bf9db0cbb3bc . Geometry simplified, texture resized and coordinate transform applied. Full third-party credits are available in the game's public scan folder and linked from the title screen.
+
+The other five uploaded models remain stored in the repository: Roman Fort and Strong Room require site-plan registration; High Sweden Bridge needs GIS coverage and a deck collision; falcon needs an animated rig; coffee maker needs a selected venue and scale. No false placements are introduced. Area 3 is incomplete; noncommercial scans are excluded.
+
+The Pages workflow checks and installs the uploaded ZIP; no script from the archive is executed. Standard lint, unit tests and Vite build run before publishing.

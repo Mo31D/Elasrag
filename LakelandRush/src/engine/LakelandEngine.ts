@@ -433,10 +433,10 @@ export class LakelandEngine {
         this.roofDetailMaps.add(texture);
       }
       const assetResults = await Promise.allSettled(buildingAssets.filter(asset=>!usesReferenceStreetBuilding(asset.buildingId)).map(async asset => {
-        // Opt-in geographic scan review. The established asset remains the normal game fallback.
-        const scanPreview = asset.buildingId === 389884072 && new URLSearchParams(window.location.search).get('scanPreview') === 'bridge-house';
+        // Use the registered photogrammetry model in the normal game; retain legacy fallback.
+        const useBridgeScan = asset.buildingId === 389884072;
         const originalUrl = `${import.meta.env.BASE_URL}${asset.assetUrl}`;
-        const { scene } = scanPreview
+        const { scene } = useBridgeScan
           ? await assetLoader.loadAsync(`${import.meta.env.BASE_URL}regions/windermere/scans/assets/bridge_house_registered_preview.glb`).catch(error => {
               console.warn('Bridge House scan unavailable; restoring original model', error);
               return assetLoader.loadAsync(originalUrl);

@@ -143,7 +143,11 @@
     "lod": [
       "bridge-house.glb"
     ],
-    "collision": "Existing geographic footprint"
+    "collision": "Existing geographic footprint",
+    "activeScanUrl": "regions/windermere/scans/assets/bridge_house_registered_preview.glb",
+    "scanRegistration": "Provisional registration enabled by owner request; yaw and arch clearance not field verified",
+    "scanSource": "https://sketchfab.com/3d-models/bridge-house-312cdbb9d9194c1fbf98bf9db0cbb3bc",
+    "scanLicense": "CC BY 4.0 — CT Aerial Surveys"
   },
   {
     "buildingId": 423190096,
