@@ -32,12 +32,25 @@ try{
  await page.mouse.move(200,240);await page.mouse.down();await page.mouse.move(260,250,{steps:3});await page.mouse.up();
  const after=await stick.boundingBox();assert.deepEqual(before,after,'camera drag must not move joystick');
  for(const viewport of [{width:1024,height:768},{width:768,height:1024},{width:390,height:650}]){
-  await page.setViewportSize(viewport);const zone=page.getByTestId('floating-joystick-zone');const z=await zone.boundingBox(),idle=await stick.boundingBox();
-  assert.ok(z&&idle);assert.ok(Math.abs(z.width-viewport.width/2)<2);assert.ok(Math.abs(z.y-viewport.height/2)<2);
+  await page.setViewportSize(viewport);
+  const zone=page.getByTestId('floating-joystick-zone');
+  await page.waitForFunction(({width,height})=>{const z=document.querySelector('[data-testid="floating-joystick-zone"]')?.getBoundingClientRect();return z&&Math.abs(z.width-width/2)<2&&Math.abs(z.height-height/4)<2&&Math.abs(z.y-height*.75)<2;},viewport);
+  const z=await zone.boundingBox(),idle=await stick.boundingBox();
+  assert.ok(z&&idle);
+  assert.ok(Math.abs(z.width-viewport.width/2)<2&&Math.abs(z.height-viewport.height/4)<2&&Math.abs(z.y-viewport.height*.75)<2,'movement zone is the lower-left 50% width, 25% height');
   assert.ok(viewport.height-idle.y-idle.height>=47,'default stick raised above bottom');
-  const x=z.x+z.width*.72,y=z.y+z.height*.28;await page.mouse.move(x,y);await page.mouse.down();
-  const floating=await stick.boundingBox();assert.ok(floating);assert.ok(Math.abs(floating.x+floating.width/2-x)<2);assert.ok(Math.abs(floating.y+floating.height/2-y)<2);
-  await page.mouse.move(x,y-24,{steps:3});await page.mouse.up();assert.deepEqual(await stick.boundingBox(),idle,'release restores idle position');
+  // Check the actual touch origin and the visual disc's intentional edge clamp.
+  const x=z.x+z.width*.72,y=z.y+z.height*.28;
+  const radius=Math.min(55,z.width/2,z.height/2);
+  const clamp=(v,size)=>Math.max(radius,Math.min(size-radius,v));
+  const expectedX=z.x+clamp(x-z.x,z.width),expectedY=z.y+clamp(y-z.y,z.height);
+  await page.mouse.move(x,y);await page.mouse.down();
+  await page.waitForFunction(({expectedX,expectedY})=>{const r=document.querySelector('[data-testid="floating-joystick"]')?.getBoundingClientRect();return r&&Math.abs(r.x+r.width/2-expectedX)<2&&Math.abs(r.y+r.height/2-expectedY)<2;},{expectedX,expectedY});
+  const floating=await stick.boundingBox();assert.ok(floating);
+  assert.ok(floating.x>=z.x-1&&floating.y>=z.y-1&&floating.x+floating.width<=z.x+z.width+1&&floating.y+floating.height<=z.y+z.height+1,'floating disc remains inside movement zone');
+  await page.mouse.move(x,y-24,{steps:3});await page.mouse.up();
+  await page.waitForFunction(idle=>{const r=document.querySelector('[data-testid="floating-joystick"]')?.getBoundingClientRect();return r&&Math.abs(r.x-idle.x)<1&&Math.abs(r.y-idle.y)<1;},idle);
+  assert.deepEqual(await stick.boundingBox(),idle,'release restores idle position');
  }
  for(const pace of ['Walk','Jog','Run']){const b=page.getByRole('button',{name:pace,exact:true});await b.click();assert.equal(await b.getAttribute('aria-pressed'),'true');}
  await bird.click();await page.waitForFunction(()=>document.querySelector('[aria-label="Toggle free flight"]')?.getAttribute('aria-pressed')==='true');

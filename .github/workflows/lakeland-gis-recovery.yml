@@ -5,6 +5,7 @@ on:
     paths:
       - 'LakelandRush/LakelandWorld_Web_GIS_WebImport.zip'
       - '.github/workflows/lakeland-gis-recovery.yml'
+      - 'LakelandRush/scripts/mobile-smoke.mjs'
   workflow_dispatch:
 permissions:
   contents: write
