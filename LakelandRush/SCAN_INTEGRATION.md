@@ -1,3 +1,6 @@
+# Production correction
+The user's iPhone screenshot showed severe scan texture distortion. The scan is disabled and the original mapped Bridge House is restored; Stock Ghyll stays enabled. Do not activate the decimated scan again until UV integrity is verified and a replacement asset is available.
+
 # Real-world scan integration — direct game release
 
 The owner requested normal production gameplay rather than a separate preview. The registered photogrammetry model for Bridge House (OSM 389884072) is now loaded by default, without a query parameter. If loading fails, the previous authored model is retained as fallback. Stock Ghyll terrain integration is unchanged. The registration is still provisional: yaw has a possible 180-degree ambiguity, the scanned surroundings may overlap terrain, and arch clearance and under-arch player collision have not been field-tested. No final geographic certification is claimed.

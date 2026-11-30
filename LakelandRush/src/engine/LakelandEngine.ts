@@ -433,15 +433,8 @@ export class LakelandEngine {
         this.roofDetailMaps.add(texture);
       }
       const assetResults = await Promise.allSettled(buildingAssets.filter(asset=>!usesReferenceStreetBuilding(asset.buildingId)).map(async asset => {
-        // Use the registered photogrammetry model in the normal game; retain legacy fallback.
-        const useBridgeScan = asset.buildingId === 389884072;
-        const originalUrl = `${import.meta.env.BASE_URL}${asset.assetUrl}`;
-        const { scene } = useBridgeScan
-          ? await assetLoader.loadAsync(`${import.meta.env.BASE_URL}regions/windermere/scans/assets/bridge_house_registered_preview.glb`).catch(error => {
-              console.warn('Bridge House scan unavailable; restoring original model', error);
-              return assetLoader.loadAsync(originalUrl);
-            })
-          : await assetLoader.loadAsync(originalUrl);
+        // Revert distorted UV-decimated scan; keep the mapped building and Stock Ghyll.
+        const { scene } = await assetLoader.loadAsync(`${import.meta.env.BASE_URL}${asset.assetUrl}`);
         scene.traverse(object => {
           if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.MeshStandardMaterial)) return;
           const material = object.material;
