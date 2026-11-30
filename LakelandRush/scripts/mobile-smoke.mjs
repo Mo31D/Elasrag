@@ -1,14 +1,19 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE);
 const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
 const dir=process.env.SMOKE_OUTPUT||'smoke-evidence';
 await mkdir(dir,{recursive:true});
+let page;
+const diagnostics=[];
 try{
- const page=await browser.newPage({viewport:{width:390,height:650},deviceScaleFactor:1,isMobile:true,hasTouch:true});
- const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ page=await browser.newPage({viewport:{width:390,height:650},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+ const errors=[];page.on('pageerror',e=>{errors.push(e.message);diagnostics.push('pageerror: '+e.stack);console.error(e);});
+ page.on('console',msg=>{if(msg.type()==='error'||msg.type()==='warning')diagnostics.push(msg.type()+': '+msg.text());});
+ page.on('requestfailed',req=>diagnostics.push('requestfailed: '+req.url()+' '+req.failure()?.errorText));
+ page.on('response',res=>{if(res.status()>=400)diagnostics.push('HTTP '+res.status()+' '+res.url());});
  await page.goto('http://127.0.0.1:4173/LakelandRush/',{waitUntil:'domcontentloaded',timeout:60000});
  await page.getByRole('button',{name:'Explore freely',exact:true}).waitFor({timeout:150000});
  const title=page.getByTestId('title-scroll');
@@ -65,4 +70,13 @@ try{
  await page.getByRole('button',{name:'Clear waypoint',exact:true}).waitFor();
  await page.screenshot({path:dir+'/arrival.png'});
  assert.deepEqual(errors,[],'uncaught browser errors');console.log('PASS: title scroll, floating joystick at phone and tablet sizes, pace labels, camera gesture, flight toggle, altitude buttons, landing control, gameplay gesture CSS');
+ }catch(error){
+  if(page){
+    const body=await page.locator('body').innerText({timeout:3000}).catch(()=>'(body unavailable)');
+    diagnostics.push('body: '+body.slice(0,5000));
+    await page.screenshot({path:dir+'/failure.png',timeout:5000}).catch(()=>{});
+  }
+  console.error(diagnostics.join('\n'));
+  await writeFile(dir+'/diagnostics.txt',diagnostics.join('\n'));
+  throw error;
 }finally{await browser.close();}
