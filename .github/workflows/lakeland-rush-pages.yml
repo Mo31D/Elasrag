@@ -14,6 +14,7 @@ on:
       - 'LakelandRush/scripts/stage-pages.mjs'
       - 'LakelandRush/scripts/import-scan-pack.py'
       - 'LakelandRush/references/LakelandRush_scan_integration.zip'
+      - 'LakelandRush/references/Bridge_House_UV_Fix_Low.zip'
       - '.github/workflows/lakeland-rush-pages.yml'
   workflow_dispatch:
 

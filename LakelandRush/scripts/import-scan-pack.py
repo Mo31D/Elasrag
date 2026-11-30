@@ -40,3 +40,20 @@ with zipfile.ZipFile(PACK) as z:
         path.parent.mkdir(parents=True,exist_ok=True)
         path.write_bytes(blob)
 print(f'Installed {len(assets)} GLB files in {DEST}. Geographic approval remains provisional.')
+
+# Optional corrected Bridge House package, uploaded by the owner. Never activate the
+# corrupted earlier asset. Exact hashes were verified against the local original.
+FIX=ROOT/'references/Bridge_House_UV_Fix_Low.zip'
+target=DEST/'assets/bridge_house_uv_fixed_low.glb'
+if FIX.exists():
+    assert hashlib.sha256(FIX.read_bytes()).hexdigest()=='e79a547a09897ff94de215affe6737eeee89b81ad5f30255be0587615c4c4972'
+    with zipfile.ZipFile(FIX) as z:
+        assert z.namelist()==['bridge_house_uv_fixed_low.glb']
+        blob=z.read('bridge_house_uv_fixed_low.glb')
+    assert hashlib.sha256(blob).hexdigest()=='d7c2e17dcc547128e624355595a97562beb5fe1ea99b85f02cae15cd043f19ff'
+    magic,version,length=struct.unpack_from('<4sII',blob)
+    assert magic==b'glTF' and version==2 and length==len(blob)
+    target.write_bytes(blob)
+    print('Installed UV-preserving corrected Bridge House (156485 triangles).')
+else:
+    target.unlink(missing_ok=True)

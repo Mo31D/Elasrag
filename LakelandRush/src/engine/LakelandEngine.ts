@@ -433,8 +433,11 @@ export class LakelandEngine {
         this.roofDetailMaps.add(texture);
       }
       const assetResults = await Promise.allSettled(buildingAssets.filter(asset=>!usesReferenceStreetBuilding(asset.buildingId)).map(async asset => {
-        // Revert distorted UV-decimated scan; keep the mapped building and Stock Ghyll.
-        const { scene } = await assetLoader.loadAsync(`${import.meta.env.BASE_URL}${asset.assetUrl}`);
+        // Load only the corrected UV-preserving scan when the verified asset is installed.
+        const originalUrl = `${import.meta.env.BASE_URL}${asset.assetUrl}`;
+        const { scene } = asset.buildingId === 389884072
+          ? await assetLoader.loadAsync(`${import.meta.env.BASE_URL}regions/windermere/scans/assets/bridge_house_uv_fixed_low.glb`).catch(() => assetLoader.loadAsync(originalUrl))
+          : await assetLoader.loadAsync(originalUrl);
         scene.traverse(object => {
           if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.MeshStandardMaterial)) return;
           const material = object.material;
