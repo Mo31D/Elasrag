@@ -99,6 +99,15 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
       {/* Main Left-Anchored Selection Panel */}
       <div className="my-auto shrink-0 max-w-2xl w-full pointer-events-auto flex flex-col gap-4">
+        <div className="rounded-lg border border-slate-600 bg-slate-950/80 p-3 text-xs text-slate-300">
+          <span className="font-semibold text-white">Real-world 3D scans · preview</span>
+          <div className="mt-2 flex flex-wrap gap-3">
+            <a className="text-sky-300 underline" href={`${import.meta.env.BASE_URL}?scanPreview=bridge-house`}>Explore scanned Bridge House</a>
+            <a className="text-sky-300 underline" href={`${import.meta.env.BASE_URL}regions/windermere/scans/review.html`}>Inspect six scan models</a>
+            {new URLSearchParams(window.location.search).get('scanPreview')==='bridge-house' && <a className="text-amber-300 underline" href={import.meta.env.BASE_URL}>Return to standard game</a>}
+          </div>
+          {new URLSearchParams(window.location.search).get('scanPreview')==='bridge-house' && <p className="mt-2 text-amber-200">Provisional Bridge House alignment. Choose Free Roam and use the map to travel to Bridge House.</p>}
+        </div>
         {/* Route Selection Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pr-1">
           {routes.map((route) => {

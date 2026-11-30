@@ -1,0 +1,6 @@
+# Real-world scan integration
+The owner uploaded references/LakelandRush_scan_integration.zip (Git blob a1fc8777c6702d5246066cf11d9379544cb9f407). The Pages build checks its SHA256, validates GLB headers and asset hashes, extracts only allowlisted files and bundles the model review page using the installed Three.js. No script from the archive is executed. Assets remain under public/regions/windermere/scans and are staged into regions by the existing publisher.
+
+Playable scan: open /LakelandRush/?scanPreview=bridge-house, choose Free Roam, open map and select Bridge House. The scan uses the mapped OSM building ID 389884072 and the Stock Ghyll terrain adjustment. Default mode keeps the previous building; this is deliberate until visual alignment and arch clearance are confirmed. If loading fails the old asset is used. Collision remains the existing footprint/roof approximation; under-arch traversal is not implemented.
+ 
+The scan review page lists six models with credits. Roman Fort and Strong Room still require survey registration, High Sweden Bridge requires new GIS coverage, falcon needs a rig, and the animated coffee maker needs a venue and scale. Area 3 is incomplete; noncommercial scans remain excluded. No invented locations or production-approval claims.
