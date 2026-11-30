@@ -1,0 +1,530 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Pre-integration audit and candidate anchors; not a runtime manifest. No placements or optimizations have been completed.",
+  "project": "Mo31D/Elasrag/LakelandRush",
+  "sourceBaseline": "07044dd08fbb810d9f6f318b0896caf68429db5a",
+  "projection": {
+    "originLat": 54.4175,
+    "originLon": -2.9635,
+    "xDirection": "east",
+    "zDirection": "south",
+    "chunkSizeM": 500
+  },
+  "assets": [
+    {
+      "file": "170908_ambleside_area_3.glb",
+      "bytes": 9829896,
+      "metadata": {
+        "author": "alan.sketches (https://sketchfab.com/alan.sketches)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/170908-ambleside-area-3-3aab78a4288841828aa03e2fb6132618",
+        "title": "170908 Ambleside Area 3"
+      },
+      "triangles": 221400,
+      "approxSceneBounds": {
+        "min": [
+          2076.2546,
+          67724.3043,
+          -194.5
+        ],
+        "max": [
+          2125.8877,
+          67979.3044,
+          755.7109
+        ]
+      },
+      "animations": [],
+      "skins": 0,
+      "status": "hold_unknown_site",
+      "placement": "No verified geographic origin/axis; large off-origin coordinates require identification, georegistration and unit/orientation check. Do not overlay on town blindly.",
+      "targetTriangles": null,
+      "approvedForRuntimePlacement": false
+    },
+    {
+      "file": "ambleside_gravestone.glb",
+      "bytes": 20939124,
+      "metadata": {
+        "author": "trimontiumtrust (https://sketchfab.com/trimontiumtrust)",
+        "license": "CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)",
+        "source": "https://sketchfab.com/3d-models/ambleside-gravestone-e33a6426d2ac4406b4e5e0704ba83dfa",
+        "title": "Ambleside gravestone"
+      },
+      "triangles": 226922,
+      "approxSceneBounds": {
+        "min": [
+          -0.418,
+          -0.0347,
+          -0.0979
+        ],
+        "max": [
+          0.4083,
+          1.6168,
+          0.1185
+        ]
+      },
+      "animations": [],
+      "skins": 0,
+      "status": "hold_noncommercial_license_and_identity",
+      "placement": "Potential Roman tombstone display at Armitt Museum, subject to identity and exact display position verification. Do not publish commercially without separate permission.",
+      "sourceEvidence": "https://www.armitt.com/archaeology/",
+      "targetTriangles": 15000,
+      "approvedForRuntimePlacement": false
+    },
+    {
+      "file": "ambleside_roman_fort.glb",
+      "bytes": 65731376,
+      "metadata": {
+        "author": "CT Aerial Surveys (https://sketchfab.com/CTAerialSurveys)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/ambleside-roman-fort-1de8cce4a94c4b53a770b9116188cd5d",
+        "title": "Ambleside Roman Fort"
+      },
+      "triangles": 1000000,
+      "approxSceneBounds": {
+        "min": [
+          -46.0211,
+          -3.5054,
+          -22.2384
+        ],
+        "max": [
+          44.9238,
+          0.183,
+          11.7394
+        ]
+      },
+      "animations": [],
+      "skins": 0,
+      "status": "candidate_existing_anchor",
+      "worldXZ": [
+        -337,
+        -536
+      ],
+      "osmId": 43060432,
+      "chunk": "-1_-2",
+      "placement": "Existing Galava POI is an anchor, not a validated scan origin. Register scanned ruins to footprint/site plan; blend terrain and keep low ruins walkable where appropriate.",
+      "targetTriangles": 60000,
+      "sourceEvidence": "https://heritagerecords.nationaltrust.org.uk/HBSMR/MonRecord.aspx?uid=MNA119960",
+      "approxWgs84": {
+        "lat": 54.422314969524656,
+        "lon": -2.9687027056696578
+      },
+      "approvedForRuntimePlacement": false
+    },
+    {
+      "file": "ambleside_roman_fort_strong-room.glb",
+      "bytes": 12703448,
+      "metadata": {
+        "author": "CT Aerial Surveys (https://sketchfab.com/CTAerialSurveys)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/ambleside-roman-fort-strong-room-fc73742aca37436aa34ff71e79c28411",
+        "title": "Ambleside Roman Fort (strong-room)"
+      },
+      "triangles": 100000,
+      "approxSceneBounds": {
+        "min": [
+          -4.3101,
+          0.8839,
+          -4.0898
+        ],
+        "max": [
+          3.5389,
+          3.3039,
+          2.4612
+        ]
+      },
+      "animations": [],
+      "skins": 0,
+      "status": "hold_exact_registration",
+      "parent": "ambleside_roman_fort.glb",
+      "placement": "Register to headquarters strongroom inside fort; do not overlay duplicate geometry. Need depression/steps collider and survey registration.",
+      "targetTriangles": 18000,
+      "sourceEvidence": "https://www.english-heritage.org.uk/visit/places/ambleside-roman-fort/history/",
+      "approvedForRuntimePlacement": false
+    },
+    {
+      "file": "bridge_house.glb",
+      "bytes": 40829552,
+      "metadata": {
+        "author": "CT Aerial Surveys (https://sketchfab.com/CTAerialSurveys)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/bridge-house-312cdbb9d9194c1fbf98bf9db0cbb3bc",
+        "title": "Bridge House"
+      },
+      "triangles": 999999,
+      "approxSceneBounds": {
+        "min": [
+          20.2686,
+          -9.327,
+          -11.3581
+        ],
+        "max": [
+          31.4181,
+          -0.9377,
+          -0.4407
+        ]
+      },
+      "animations": [],
+      "skins": 0,
+      "status": "candidate_existing_anchor",
+      "worldXZ": [
+        1.3,
+        -1744.6
+      ],
+      "osmWay": 389884072,
+      "chunk": "0_-4",
+      "placement": "Replace existing Bridge House only after trimming scan surroundings, matching arch and Stock Beck, scale/yaw registration, and walkable collision checks.",
+      "targetTriangles": 35000,
+      "sourceEvidence": "https://github.com/Mo31D/Elasrag/blob/main/LakelandRush/src/data/ambleside-navigation.json",
+      "approxWgs84": {
+        "lat": 54.43317200715059,
+        "lon": -2.9634799302155175
+      },
+      "approvedForRuntimePlacement": false
+    },
+    {
+      "file": "high_sweden_bridge.glb",
+      "bytes": 72695416,
+      "metadata": {
+        "author": "CT Aerial Surveys (https://sketchfab.com/CTAerialSurveys)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/high-sweden-bridge-0751476c07764190a62e51c04ba7c34e",
+        "title": "High Sweden Bridge"
+      },
+      "triangles": 999999,
+      "approxSceneBounds": {
+        "min": [
+          -5.5374,
+          16.4323,
+          -17.2426
+        ],
+        "max": [
+          6.5234,
+          21.7831,
+          -6.7327
+        ]
+      },
+      "animations": [],
+      "skins": 0,
+      "status": "requires_region_extension",
+      "worldXZ": [
+        278.9445,
+        -3891.1029
+      ],
+      "chunk": "0_-8",
+      "placement": "National Grid reference NY3790606764 converted to approximate WGS84 and game coordinates. Chunk is absent from current manifest. Import surrounding Scandale Beck, paths and terrain before bridge registration and deck collision.",
+      "targetTriangles": 35000,
+      "sourceEvidence": "https://historicengland.org.uk/listing/the-list/list-entry/1244787",
+      "approxWgs84": {
+        "lat": 54.4524543691806,
+        "lon": -2.9591935723095846
+      },
+      "approvedForRuntimePlacement": false
+    },
+    {
+      "file": "old_coffemaker_and_tray_animated.glb",
+      "bytes": 3196232,
+      "metadata": {
+        "author": "VisitLab Cineca (https://sketchfab.com/visitlabcineca)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/old-coffemaker-and-tray-animated-05a3bf9e74f6478dbd352a6deaa0e2bc",
+        "title": "Old Coffemaker And Tray (animated)"
+      },
+      "triangles": 4484,
+      "approxSceneBounds": {
+        "min": [
+          -1.111,
+          0.1414,
+          -0.9098
+        ],
+        "max": [
+          1.1276,
+          1.8413,
+          0.9373
+        ]
+      },
+      "animations": [
+        "smoke"
+      ],
+      "skins": 0,
+      "status": "candidate_interior_prop",
+      "placement": "Proposed cafe/shop interior prop; no real venue is evidenced. Validate size and smoke animation; choose specific interior before placement.",
+      "targetTriangles": 4500,
+      "approvedForRuntimePlacement": false
+    },
+    {
+      "file": "peregrine_falcon_falco_peregrinus.glb",
+      "bytes": 47399700,
+      "metadata": {
+        "author": "The Watt Institution (https://sketchfab.com/wattinstitution)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/peregrine-falcon-falco-peregrinus-49cb0ef2fa2847b0aca92ab6deecf919",
+        "title": "Peregrine Falcon (Falco peregrinus)"
+      },
+      "triangles": 991484,
+      "approxSceneBounds": {
+        "min": [
+          -1.8538,
+          -4.2121,
+          -3.2143
+        ],
+        "max": [
+          3.549,
+          6.6102,
+          2.8627
+        ]
+      },
+      "animations": [],
+      "skins": 0,
+      "status": "candidate_static_reference",
+      "placement": "No skeletal rig or animation. Use as reference or create retopologized rigged bird with flapping animation; no fixed geographic position.",
+      "targetTriangles": 12000,
+      "approvedForRuntimePlacement": false
+    },
+    {
+      "file": "sheep_skull.glb",
+      "bytes": 6187284,
+      "metadata": {
+        "author": "steve4thinking (https://sketchfab.com/steve4thinking)",
+        "license": "CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)",
+        "source": "https://sketchfab.com/3d-models/sheep-skull-60470449e4794cd29f2ec288e57d1b81",
+        "title": "Sheep skull"
+      },
+      "triangles": 6483,
+      "approxSceneBounds": {
+        "min": [
+          -0.1433,
+          0.2063,
+          -0.1482
+        ],
+        "max": [
+          0.185,
+          0.3554,
+          0.1336
+        ]
+      },
+      "animations": [],
+      "skins": 0,
+      "status": "hold_noncommercial_license",
+      "placement": "Optional non-geographic prop; no actual findspot established. Do not publish commercially without separate permission.",
+      "targetTriangles": 5000,
+      "approvedForRuntimePlacement": false
+    }
+  ],
+  "results": [
+    {
+      "file": "170908_ambleside_area_3.glb",
+      "source": {
+        "author": "alan.sketches (https://sketchfab.com/alan.sketches)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/170908-ambleside-area-3-3aab78a4288841828aa03e2fb6132618",
+        "title": "170908 Ambleside Area 3"
+      },
+      "sourceBytes": 9829896,
+      "sourceMissingBytes": 21796,
+      "originalTriangles": 221400,
+      "candidateWorldXZ": null,
+      "candidateWgs84": null,
+      "sourceStatus": "hold_unknown_site",
+      "placementNotes": "No verified geographic origin/axis; large off-origin coordinates require identification, georegistration and unit/orientation check. Do not overlay on town blindly.",
+      "productionApproved": false,
+      "outputStatus": "excluded: incomplete source"
+    },
+    {
+      "file": "ambleside_gravestone.glb",
+      "source": {
+        "author": "trimontiumtrust (https://sketchfab.com/trimontiumtrust)",
+        "license": "CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)",
+        "source": "https://sketchfab.com/3d-models/ambleside-gravestone-e33a6426d2ac4406b4e5e0704ba83dfa",
+        "title": "Ambleside gravestone"
+      },
+      "sourceBytes": 20939124,
+      "sourceMissingBytes": 0,
+      "originalTriangles": 226922,
+      "candidateWorldXZ": null,
+      "candidateWgs84": null,
+      "sourceStatus": "hold_noncommercial_license_and_identity",
+      "placementNotes": "Potential Roman tombstone display at Armitt Museum, subject to identity and exact display position verification. Do not publish commercially without separate permission.",
+      "productionApproved": false,
+      "outputStatus": "excluded: noncommercial licence"
+    },
+    {
+      "file": "ambleside_roman_fort.glb",
+      "source": {
+        "author": "CT Aerial Surveys (https://sketchfab.com/CTAerialSurveys)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/ambleside-roman-fort-1de8cce4a94c4b53a770b9116188cd5d",
+        "title": "Ambleside Roman Fort"
+      },
+      "sourceBytes": 65731376,
+      "sourceMissingBytes": 28732,
+      "originalTriangles": 1000000,
+      "candidateWorldXZ": [
+        -337,
+        -536
+      ],
+      "candidateWgs84": {
+        "lat": 54.422314969524656,
+        "lon": -2.9687027056696578
+      },
+      "sourceStatus": "candidate_existing_anchor",
+      "placementNotes": "Existing Galava POI is an anchor, not a validated scan origin. Register scanned ruins to footprint/site plan; blend terrain and keep low ruins walkable where appropriate.",
+      "productionApproved": false,
+      "outputBytes": 3728272,
+      "outputTriangles": 59994,
+      "sha256": "e3f207ce634f0d9bc21e6b35cb5c8684131182c301c9c93fe223cc448edff18c",
+      "outputStatus": "recovered texture from incomplete source; visual QA required"
+    },
+    {
+      "file": "ambleside_roman_fort_strong-room.glb",
+      "source": {
+        "author": "CT Aerial Surveys (https://sketchfab.com/CTAerialSurveys)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/ambleside-roman-fort-strong-room-fc73742aca37436aa34ff71e79c28411",
+        "title": "Ambleside Roman Fort (strong-room)"
+      },
+      "sourceBytes": 12703448,
+      "sourceMissingBytes": 0,
+      "originalTriangles": 100000,
+      "candidateWorldXZ": null,
+      "candidateWgs84": null,
+      "sourceStatus": "hold_exact_registration",
+      "placementNotes": "Register to headquarters strongroom inside fort; do not overlay duplicate geometry. Need depression/steps collider and survey registration.",
+      "productionApproved": false,
+      "outputBytes": 1731836,
+      "outputTriangles": 17999,
+      "sha256": "2bb1341b73c3b9a5c19d1811504238bb8b1c81efb8107e6e1dee13ccd182e0f1",
+      "outputStatus": "geometry simplified; texture resized; visual QA required"
+    },
+    {
+      "file": "bridge_house.glb",
+      "source": {
+        "author": "CT Aerial Surveys (https://sketchfab.com/CTAerialSurveys)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/bridge-house-312cdbb9d9194c1fbf98bf9db0cbb3bc",
+        "title": "Bridge House"
+      },
+      "sourceBytes": 40829552,
+      "sourceMissingBytes": 0,
+      "originalTriangles": 999999,
+      "candidateWorldXZ": [
+        1.3,
+        -1744.6
+      ],
+      "candidateWgs84": {
+        "lat": 54.43317200715059,
+        "lon": -2.9634799302155175
+      },
+      "sourceStatus": "candidate_existing_anchor",
+      "placementNotes": "Replace existing Bridge House only after trimming scan surroundings, matching arch and Stock Beck, scale/yaw registration, and walkable collision checks.",
+      "productionApproved": false,
+      "outputBytes": 2441648,
+      "outputTriangles": 34987,
+      "sha256": "019276dd91b741cfc5675a0a700a2593580cb16b44f51466739e5d9189c552eb",
+      "outputStatus": "geometry simplified; texture resized; visual QA required"
+    },
+    {
+      "file": "high_sweden_bridge.glb",
+      "source": {
+        "author": "CT Aerial Surveys (https://sketchfab.com/CTAerialSurveys)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/high-sweden-bridge-0751476c07764190a62e51c04ba7c34e",
+        "title": "High Sweden Bridge"
+      },
+      "sourceBytes": 72695416,
+      "sourceMissingBytes": 34936,
+      "originalTriangles": 999999,
+      "candidateWorldXZ": [
+        278.9445,
+        -3891.1029
+      ],
+      "candidateWgs84": {
+        "lat": 54.4524543691806,
+        "lon": -2.9591935723095846
+      },
+      "sourceStatus": "requires_region_extension",
+      "placementNotes": "National Grid reference NY3790606764 converted to approximate WGS84 and game coordinates. Chunk is absent from current manifest. Import surrounding Scandale Beck, paths and terrain before bridge registration and deck collision.",
+      "productionApproved": false,
+      "outputBytes": 3113244,
+      "outputTriangles": 34990,
+      "sha256": "67cb709750775bfc69481b27cd46e76f59f1ea0da399ec59754d9999c094fe66",
+      "outputStatus": "recovered texture from incomplete source; visual QA required"
+    },
+    {
+      "file": "old_coffemaker_and_tray_animated.glb",
+      "source": {
+        "author": "VisitLab Cineca (https://sketchfab.com/visitlabcineca)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/old-coffemaker-and-tray-animated-05a3bf9e74f6478dbd352a6deaa0e2bc",
+        "title": "Old Coffemaker And Tray (animated)"
+      },
+      "sourceBytes": 3196232,
+      "sourceMissingBytes": 0,
+      "originalTriangles": 4484,
+      "candidateWorldXZ": null,
+      "candidateWgs84": null,
+      "sourceStatus": "candidate_interior_prop",
+      "placementNotes": "Proposed cafe/shop interior prop; no real venue is evidenced. Validate size and smoke animation; choose specific interior before placement.",
+      "productionApproved": false,
+      "outputBytes": 3196232,
+      "outputTriangles": 4484,
+      "sha256": "20aa1a26ad41b6164917534095fa67b1361ef1589849a35ca24603161804b12b",
+      "outputStatus": "unchanged; animation retained"
+    },
+    {
+      "file": "peregrine_falcon_falco_peregrinus.glb",
+      "source": {
+        "author": "The Watt Institution (https://sketchfab.com/wattinstitution)",
+        "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+        "source": "https://sketchfab.com/3d-models/peregrine-falcon-falco-peregrinus-49cb0ef2fa2847b0aca92ab6deecf919",
+        "title": "Peregrine Falcon (Falco peregrinus)"
+      },
+      "sourceBytes": 47399700,
+      "sourceMissingBytes": 0,
+      "originalTriangles": 991484,
+      "candidateWorldXZ": null,
+      "candidateWgs84": null,
+      "sourceStatus": "candidate_static_reference",
+      "placementNotes": "No skeletal rig or animation. Use as reference or create retopologized rigged bird with flapping animation; no fixed geographic position.",
+      "productionApproved": false,
+      "outputBytes": 2925388,
+      "outputTriangles": 23992,
+      "sha256": "a21fe5bee179cc35370c29a549b4d702a34a86f0a7156db19f23d4d7d37ffe9f",
+      "outputStatus": "geometry simplified; texture resized; visual QA required"
+    },
+    {
+      "file": "sheep_skull.glb",
+      "source": {
+        "author": "steve4thinking (https://sketchfab.com/steve4thinking)",
+        "license": "CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)",
+        "source": "https://sketchfab.com/3d-models/sheep-skull-60470449e4794cd29f2ec288e57d1b81",
+        "title": "Sheep skull"
+      },
+      "sourceBytes": 6187284,
+      "sourceMissingBytes": 0,
+      "originalTriangles": 6483,
+      "candidateWorldXZ": null,
+      "candidateWgs84": null,
+      "sourceStatus": "hold_noncommercial_license",
+      "placementNotes": "Optional non-geographic prop; no actual findspot established. Do not publish commercially without separate permission.",
+      "productionApproved": false,
+      "outputStatus": "excluded: noncommercial licence"
+    }
+  ],
+  "previewRegistration": {
+    "bridgeHouse": {
+      "buildingId": 389884072,
+      "worldXZ": [
+        1.3,
+        -1744.5
+      ],
+      "rawRoofCentreXZ": [
+        26.4267,
+        -5.863
+      ],
+      "rawDeckDatumY": -6.75,
+      "yawDegrees": 79.14,
+      "scale": 1,
+      "status": "provisional; 180 degree ambiguity, surrounding scan overlap, deck/arch collision not verified"
+    }
+  }
+}
