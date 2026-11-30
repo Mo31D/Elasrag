@@ -9,6 +9,7 @@ import {waterheadCarParkPavement} from './lakeRoadWalls';
 import {petJunctionPavement} from './petJunction';
 import {CORRIDOR_CHUNKS,corridorPlan} from './waterheadCorridor';
 import surfaces from '../data/ambleside-surfaces.json';
+import {fortWallAt,ROMAN_FORT_CHUNK} from './romanFort';
 export const GRASS_RADIUS=16,GRASS_SPACING=1.05,GRASS_MAX=600;
 export function grassHash(x:number,z:number,salt=0){let n=Math.imul(x,374761393)^Math.imul(z,668265263)^Math.imul(salt+1,1274126177);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;}
 export function grassExclusion(chunk:WorldChunkData,water:(x:number,z:number)=>boolean){
@@ -25,7 +26,7 @@ export function grassExclusion(chunk:WorldChunkData,water:(x:number,z:number)=>b
  const bins=new Map<string,typeof segments>();
  for(const s of segments)for(let x=Math.floor((Math.min(s.a[0],s.b[0])-s.w)/16);x<=Math.floor((Math.max(s.a[0],s.b[0])+s.w)/16);x++)for(let z=Math.floor((Math.min(s.a[1],s.b[1])-s.w)/16);z<=Math.floor((Math.max(s.a[1],s.b[1])+s.w)/16);z++){const k=x+':'+z,list=bins.get(k)??[];list.push(s);bins.set(k,list);}
  return (x:number,z:number)=>{
-  if(water(x,z))return true;
+  if(water(x,z)||(chunk.key===ROMAN_FORT_CHUNK&&fortWallAt(x,z)))return true;
   if(poly.some(p=>x>=p.minX&&x<=p.maxX&&z>=p.minZ&&z<=p.maxZ&&(pointInRing(x,z,p.r)||p.r.some((b,i)=>segmentDistance(x,z,b,p.r[(i+1)%p.r.length])<.35))))return true;
   return (bins.get(Math.floor(x/16)+':'+Math.floor(z/16))??[]).some(s=>segmentDistance(x,z,s.a,s.b)<s.w);
  };

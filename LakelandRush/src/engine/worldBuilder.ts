@@ -37,6 +37,8 @@ import {wallCollider,type SolidCollider} from '../game/buildingCollision';
 import {lakeRoadWallRuns,WALL_HEIGHT,WALL_WIDTH,waterheadCarParkPavement,waterheadCarParkKerb} from '../geo/lakeRoadWalls';
 import { WATERHEAD_COFFEE_ID } from '../geo/coffeeShopPlan';
 import { buildSiteDetails } from './siteDetails';
+import { buildRomanFort } from './romanFort';
+import { ROMAN_FORT_CHUNK } from '../geo/romanFort';
 import amblesideSurfaces from '../data/ambleside-surfaces.json';
 import amblesideNavigation from '../data/ambleside-navigation.json';
 import buildingAssetMetadata from '../data/building-assets.json';
@@ -1223,6 +1225,8 @@ export function buildChunkGroup(
     }
     customBuildings.push({group:new THREE.Group(),dispose:()=>tex.dispose()});
   }
+  const fort=chunk.key===ROMAN_FORT_CHUNK?buildRomanFort(surfaceGround,materials.dryStoneWall):null;
+  if(fort){group.add(fort.mesh);colliders.push(...fort.colliders);}
   const siteDetails=buildSiteDetails(chunk,terrain,lake,surfaceGround);
   group.add(siteDetails.group);
   colliders.push(...siteDetails.colliders);
@@ -1244,7 +1248,7 @@ export function buildChunkGroup(
       waterfront?.dispose();grass.dispose();
       signage.dispose();
       facades.dispose();customBuildings.forEach(b=>b.dispose());streetMaterials.forEach(m=>m.dispose());
-      siteDetails.dispose();
+      siteDetails.dispose();fort?.dispose();
     },
   };
 }
