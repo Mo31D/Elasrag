@@ -7,7 +7,7 @@ import {ATTENDANT_STATION,ATTENDANT_LINES,attendantInRange} from '../game/boatAt
 export class BoatAttendant{
  readonly root=new THREE.Group();
  private upper=new THREE.Group();private head=new THREE.Group();private right=new THREE.Group();private left=new THREE.Group();private elbow=new THREE.Group();
- private legs:THREE.Group[]=[];private replacement:RunnerRig|null=null;private playable:RunnerRig|null=null;
+ private legs:THREE.Group[]=[];private replacement:RunnerRig|null=null;private boatDriving=false;private playable:RunnerRig|null=null;
  private materials=new Set<THREE.Material>();private geometries=new Set<THREE.BufferGeometry>();private time=0;private greeting=0;private line=0;
  constructor(scene:THREE.Scene,private ground:(x:number,z:number)=>number,private clear:(x:number,z:number)=>boolean){
   this.root.name='Waterhead self-drive boat hire attendant';this.root.position.set(ATTENDANT_STATION.x,0,ATTENDANT_STATION.z);this.root.rotation.y=ATTENDANT_STATION.yaw;
@@ -122,9 +122,10 @@ export class BoatAttendant{
   if(this.replacement&&this.replacement!==rig)this.replacement.root.visible=false;
   this.replacement=rig;this.root.visible=false;
  }
- get stationVisible(){return this.replacement?this.replacement.root.visible:this.root.visible;}
+ get stationVisible(){return !this.boatDriving&&(this.replacement?this.replacement.root.visible:this.root.visible);}
  canSwitch(x:number,z:number,y:number){return this.stationVisible&&attendantInRange(x,z,y,Math.max(.45,this.ground(ATTENDANT_STATION.x,ATTENDANT_STATION.z)));}
- update(dt:number,x:number,z:number,y:number){const s=ATTENDANT_STATION;const visible=Math.hypot(x-s.x,z-s.z)<90&&this.clear(s.x,s.z);
+ setBoatDriver(position:THREE.Vector3|null,yaw=0){this.boatDriving=!!position;if(position){this.root.visible=true;this.root.position.copy(position);this.root.rotation.set(0,yaw,0);for(const leg of this.legs)leg.rotation.x=-1.12;this.right.rotation.set(-.65,0,-.24);this.left.rotation.set(-.65,0,.24);this.elbow.rotation.x=-.9;this.head.rotation.set(0,0,0);}else{for(const leg of this.legs)leg.rotation.set(0,0,0);this.root.rotation.set(0,ATTENDANT_STATION.yaw,0);this.root.position.set(ATTENDANT_STATION.x,Math.max(.45,this.ground(ATTENDANT_STATION.x,ATTENDANT_STATION.z)),ATTENDANT_STATION.z);}}
+ update(dt:number,x:number,z:number,y:number){if(this.boatDriving)return;const s=ATTENDANT_STATION;const visible=Math.hypot(x-s.x,z-s.z)<90&&this.clear(s.x,s.z);
   this.root.visible=visible&&!this.replacement;
   if(this.replacement){const rig=this.replacement;rig.root.visible=visible;if(visible){
     rig.root.position.set(s.x,Math.max(.45,this.ground(s.x,s.z)),s.z);
@@ -144,7 +145,7 @@ export class BoatAttendant{
   this.head.rotation.x=Math.sin(this.time*(active?3:1.1))*(active?.045:.012);
   this.head.rotation.y=near?0:Math.sin(this.time*.45)*.08;this.upper.position.y=1+Math.sin(this.time*1.8)*.005;
  }
- canTalk(x:number,z:number,y:number){return this.root.visible&&attendantInRange(x,z,y,this.root.position.y);}
+ canTalk(x:number,z:number,y:number){return !this.boatDriving&&this.root.visible&&attendantInRange(x,z,y,this.root.position.y);}
  talk(){this.greeting=6;return ATTENDANT_LINES[this.line++%ATTENDANT_LINES.length];}
  distance(x:number,z:number){return this.stationVisible?Math.hypot(x-ATTENDANT_STATION.x,z-ATTENDANT_STATION.z):Infinity;}
  hide(){this.root.visible=false;if(this.replacement)this.replacement.root.visible=false;}

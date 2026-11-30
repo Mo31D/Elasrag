@@ -3,7 +3,7 @@
 export const ATTENDANT_STATION={x:86.65,z:-294.2,yaw:-Math.PI/2};
 export const ATTENDANT_LINES=[
  'Welcome to Waterhead! Fancy a trip out on the lake?',
- 'Choose a rowboat or motorboat. Approach an available boat to board.',
+ 'Choose a rowboat or motorboat, or join me for a parasailing experience.',
  'Use the movement control to steer and the accelerator to increase your speed.',
  'When you are ready, stop your boat in a clear area before leaving it.'
 ] as const;

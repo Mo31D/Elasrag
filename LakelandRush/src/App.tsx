@@ -418,6 +418,8 @@ export default function App() {
           onToggleFlight={()=>engineRef.current?.toggleFreeFlight()}
           onWaterInteract={()=>engineRef.current?.interactWater()}
           onTalkAttendant={()=>engineRef.current?.talkAttendant()}
+          onParasail={()=>engineRef.current?.startParasailing()}
+          onParasailReturn={()=>engineRef.current?.returnParasailing()}
           onSwitchCharacter={()=>engineRef.current?.switchCharacter()}
           onSelectAnimal={(x,y)=>engineRef.current?.selectAnimalAt(x,y)}
           onExitAnimal={()=>engineRef.current?.exitAnimal()}

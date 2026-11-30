@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { cameraRelative, smoothAngle, slideMove, sweepMove, paceSpeed, EXPLORE_JUMP_VELOCITY, secondJumpVelocity, advanceExploreJump, flightHeight, type ExplorePace } from '../game/exploreControls';
 import {surfaceMode,stepBoat,boatExit,boatContains,boatSeatHeight,type WaterMode} from '../game/waterNavigation';
 import {driveThrottle,swimSpeed} from '../game/propulsion';
+import {planFlight,createFlight,stepFlight,boatPose,passengerPose,requestReturn,phaseLabel,type Plan,type Flight} from '../game/parasailing';
+import {ParasailVisual} from './parasailVisual';
 import {createRowBoats,animateBoat,seatAvatar,disposeBoats,type RowBoat} from './rowBoats';
 import {WaterRipples} from './waterRipples';
 import {WaterheadLife} from './waterheadLife';
@@ -264,6 +266,7 @@ export class LakelandEngine {
   private waterMode:WaterMode='land';
   private rowBoats:RowBoat[]=[];
   private occupiedBoat:RowBoat|null=null;
+  private parasail:{boat:RowBoat;plan:Plan;state:Flight;visual:ParasailVisual;shore:{x:number;y:number;z:number;yaw:number}}|null=null;
   private busService:LakesiderService|null=null;
   private pedestrians:PedestrianWorld|null=null;
   private waterEffectTimer=0;
@@ -768,7 +771,7 @@ export class LakelandEngine {
 
   public setGameState(next: GameState): void {
     this.gameState = next;
-    if (next === 'title') {this.exitAnimal(false);this.animalTarget=null;this.inShop = false;this.releaseBoat();this.busService?.reset();}
+    if (next === 'title') {this.endParasailing(false);this.exitAnimal(false);this.animalTarget=null;this.inShop = false;this.releaseBoat();this.busService?.reset();}
     if (next !== 'playing') {
       this.keysHeld.clear();
       this.virtualSteer = 0;
@@ -803,7 +806,7 @@ export class LakelandEngine {
     this.photoZoom = THREE.MathUtils.clamp(this.photoZoom + deltaZoom, 0.65, 3.2);
   }
 
-  public toggleFreeFlight():void {
+  public toggleFreeFlight():void {if(this.parasail)return;
     if(this.animal){this.animal.toggleFlight();this.pushHudSnapshot();return;}
     if(this.gameState!=='playing'||this.activeRoute.mode!=='freeroam'||this.inShop||this.occupiedBoat||this.busService?.mode)return;
     this.waterMode='land';this.touchAccelerator=false;this.flying=!this.flying;this.flightVertical=0;this.playerVy=0;this.exploreJumpPresses=0;this.exploreJumpCount=0;this.coyoteTimer=0;this.isGrounded=false;
@@ -812,7 +815,7 @@ export class LakelandEngine {
   }
   public setFlightVertical(value:number):void {this.flightVertical=(this.flying||this.animal?.air||this.animal?.launch)?THREE.MathUtils.clamp(value,-1,1):0;}
   public triggerTouchJump(): void {
-    if(this.animal)return;
+    if(this.animal||this.parasail)return;
     if(this.gameState!=='playing'||this.inShop||this.flying||this.waterMode!=='land'||this.busService?.mode)return;
     this.sound.unlock();
     if(this.activeRoute.mode==='freeroam'){
@@ -897,14 +900,14 @@ export class LakelandEngine {
   private boatWaterAt(x:number,z:number):boolean{
     if(!this.region.isInWater(x,z)||this.deckHeightAt(x,z)>-Infinity||this.waterheadLife?.contains(x,z))return false;
     for(const chunk of this.loadedChunks.values())for(const c of chunk.colliders)if(x>=c.minX&&x<=c.maxX&&z>=c.minZ&&z<=c.maxZ&&pointInRing(x,z,c.outline))return false;
-    return !this.rowBoats.some(b=>b!==this.occupiedBoat&&boatContains(b,b.kind,x,z));
+    return !this.rowBoats.some(b=>b!==this.occupiedBoat&&b!==this.parasail?.boat&&boatContains(b,b.kind,x,z));
   }
   private nearbyBoat():RowBoat|null{
-    if(this.flying||this.inShop||this.occupiedBoat||this.busService?.mode||this.activeRoute.mode!=='freeroam'||this.playerY>1.8)return null;
+    if(this.parasail||this.flying||this.inShop||this.occupiedBoat||this.busService?.mode||this.activeRoute.mode!=='freeroam'||this.playerY>1.8)return null;
     return this.rowBoats.filter(b=>Math.hypot(b.x-this.playerX,b.z-this.playerZ)<3.4).sort((a,b)=>Math.hypot(a.x-this.playerX,a.z-this.playerZ)-Math.hypot(b.x-this.playerX,b.z-this.playerZ))[0]??null;
   }
   private releaseBoat():void{this.touchAccelerator=false;if(this.occupiedBoat)this.occupiedBoat.speed=0;this.occupiedBoat=null;this.waterMode='land';this.waterEffectTimer=0;}
-  public interactWater():boolean{if(this.animal)return false;
+  public interactWater():boolean{if(this.animal||this.parasail)return false;
     if(this.gameState!=='playing'||this.activeRoute.mode!=='freeroam'||this.inShop||this.flying)return false;
     if(this.occupiedBoat){
       const exit=boatExit(this.occupiedBoat,(x,z)=>this.boatWaterAt(x,z),this.occupiedBoat.kind);if(!exit){this.setCallout('Move away from the pier to leave the boat');return true;}
@@ -929,7 +932,7 @@ export class LakelandEngine {
   private allAnimals():AnimalActor[]{return [...(this.waterheadLife?.selectableAnimals()??[]),...(this.pedestrians?.selectableAnimals()??[]),...this.animalSheep];}
   private projectAnimalMarker(pos:THREE.Vector3,target:string){this.camera.updateMatrixWorld(true);if(pos.clone().applyMatrix4(this.camera.matrixWorldInverse).z>=0)return undefined;pos.project(this.camera);if(pos.z<-1||pos.z>1||Math.abs(pos.x)>.94||Math.abs(pos.y)>.92)return undefined;return {x:(pos.x+1)*50,y:(1-pos.y)*50,target};}
   public selectAnimalAt(clientX:number,clientY:number){
-   if(this.gameState!=='playing'||this.activeRoute.mode!=='freeroam'||this.animal||this.inShop||this.flying||this.occupiedBoat||this.busService?.mode)return;
+   if(this.parasail||this.gameState!=='playing'||this.activeRoute.mode!=='freeroam'||this.animal||this.inShop||this.flying||this.occupiedBoat||this.busService?.mode)return;
    const rect=this.renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((clientX-rect.left)/rect.width*2-1,1-(clientY-rect.top)/rect.height*2),this.camera);
    const candidates=this.allAnimals().filter(a=>a.root.visible&&Math.hypot(a.root.position.x-this.playerX,a.root.position.z-this.playerZ)<=14);
    let best:AnimalActor|null=null,dist=Infinity;for(const a of candidates){a.root.updateMatrixWorld(true);const hit=ray.intersectObject(a.root,true)[0];if(hit&&hit.distance<dist){let blocked=false;for(let t=.4;t<hit.distance-.25;t+=.4){const q=ray.ray.at(t,new THREE.Vector3());if(this.solidTop(q.x,q.z,.08)>q.y){blocked=true;break;}}if(!blocked){dist=hit.distance;best=a;}}}
@@ -986,7 +989,7 @@ export class LakelandEngine {
    this.camera.lookAt(a.x+fx*(a.air?1.5:.55),a.y+eye*.75+Math.tan(pitch)*.7,a.z+fz*(a.air?1.5:.55));
    void this.updateChunkStreaming(a.x,a.z,false);this.hudThrottleTimer+=dt;if(this.hudThrottleTimer>=.08){this.hudThrottleTimer=0;this.pushHudSnapshot();}
   }
-  private canSwitchCharacter(){return !this.animal&&this.gameState==='playing'&&this.activeRoute.mode==='freeroam'&&!this.flying&&!this.inShop&&!this.occupiedBoat&&!this.busService?.mode&&this.waterMode==='land'&&this.isGrounded&&!!this.pedestrians?.attendant.canSwitch(this.playerX,this.playerZ,this.playerY);}
+  private canSwitchCharacter(){return !this.parasail&&!this.animal&&this.gameState==='playing'&&this.activeRoute.mode==='freeroam'&&!this.flying&&!this.inShop&&!this.occupiedBoat&&!this.busService?.mode&&this.waterMode==='land'&&this.isGrounded&&!!this.pedestrians?.attendant.canSwitch(this.playerX,this.playerZ,this.playerY);}
   private characterSwitchMarker(){
    if(this.animalTarget&&!this.animal){const a=this.animalTarget;if(!a.root.visible||Math.hypot(a.root.position.x-this.playerX,a.root.position.z-this.playerZ)>14){this.animalTarget=null;return undefined;}const pos=a.root.position.clone();pos.y+=ANIMALS[a.kind].eye+.35;return this.projectAnimalMarker(pos,ANIMALS[a.kind].label);}
    if(!this.canSwitchCharacter()||!this.pedestrians)return undefined;
@@ -1012,10 +1015,52 @@ export class LakelandEngine {
    this.keysHeld.clear();this.virtualSteer=0;this.touchAdvance=0;this.touchAccelerator=false;this.playerVy=0;this.exploreSpeed=0;
    this.exploreFirst=false;this.setCallout(this.attendantSelected?'Playing as the boat attendant':'Playing as Rowan');this.pushHudSnapshot();return true;
   }
-  private canTalkAttendant(){return !this.animal&&this.gameState==='playing'&&this.activeRoute.mode==='freeroam'&&!this.flying&&!this.inShop&&!this.occupiedBoat&&!this.busService?.mode&&this.waterMode==='land'&&!!this.pedestrians?.attendant.canTalk(this.playerX,this.playerZ,this.playerY);}
+  private canTalkAttendant(){return !this.parasail&&!this.animal&&this.gameState==='playing'&&this.activeRoute.mode==='freeroam'&&!this.flying&&!this.inShop&&!this.occupiedBoat&&!this.busService?.mode&&this.waterMode==='land'&&!!this.pedestrians?.attendant.canTalk(this.playerX,this.playerZ,this.playerY);}
   public talkAttendant(){if(!this.canTalkAttendant()||!this.pedestrians)return false;this.setCallout(this.pedestrians.attendant.talk());this.calloutTimer=6;this.pushHudSnapshot();return true;}
-  private canBoardBus(){return !this.animal&&!this.busService?.mode&&!this.flying&&!this.inShop&&!this.occupiedBoat&&this.waterMode==='land'&&this.activeRoute.mode==='freeroam'&&!!this.busService?.nearby(this.playerX,this.playerZ,this.playerY);}
-  public interactBus():boolean{if(this.animal)return false;
+  public startParasailing():boolean{
+    if(!this.canTalkAttendant()||this.attendantSelected||!this.pedestrians)return false;
+    const boats=this.rowBoats.filter(b=>b.kind==='motorboat'&&Math.hypot(b.x-this.playerX,b.z-this.playerZ)<95).sort((a,b)=>Math.hypot(a.x-this.playerX,a.z-this.playerZ)-Math.hypot(b.x-this.playerX,b.z-this.playerZ));
+    for(const boat of boats){
+      const plan=planFlight(boat,(x,z)=>this.region.isInWater(x,z)&&this.deckHeightAt(x,z)===-Infinity&&!this.waterheadLife?.contains(x,z)&&!this.rowBoats.some(other=>other!==boat&&boatContains(other,other.kind,x,z))&&!Number.isFinite(this.solidTop(x,z,.15)));
+      if(!plan)continue;
+      const shore={x:this.playerX,y:this.playerY,z:this.playerZ,yaw:this.playerHeading};
+      this.parasail={boat,plan,state:createFlight(plan),visual:new ParasailVisual(this.scene),shore};
+      this.animalTarget=null;this.keysHeld.clear();this.virtualSteer=0;this.touchAdvance=0;this.touchAccelerator=false;this.exploreJumpPresses=0;this.exploreJumpCount=0;this.playerVy=0;this.flying=false;this.waterMode='land';this.exploreFirst=false;this.explorePitch=0;this.exploreYaw=plan.yaw;this.isGrounded=false;this.sound.unlock();
+      this.setCallout('Parasailing · harness and tow line ready');this.updateParasailing(0,0);this.pushHudSnapshot();return true;
+    }
+    this.setCallout('Parasailing unavailable · no clear water corridor');this.calloutTimer=4;this.pushHudSnapshot();return false;
+  }
+  public returnParasailing(){if(!this.parasail)return;this.parasail.state=requestReturn(this.parasail.state);this.setCallout('Return requested · the attendant will reel you in');this.calloutTimer=3;this.pushHudSnapshot();}
+  private endParasailing(complete:boolean){
+    const m=this.parasail;if(!m)return;this.parasail=null;m.visual.dispose();m.boat.speed=0;
+    this.pedestrians?.attendant.setBoatDriver(null);this.runner.contactShadow.visible=true;this.runner.root.rotation.set(0,m.shore.yaw,0);
+    for(const part of [this.runner.leftArm,this.runner.rightArm,this.runner.leftLeg,this.runner.rightLeg])part.rotation.set(0,0,0);
+    this.playerX=m.shore.x;this.playerY=m.shore.y;this.playerZ=m.shore.z;this.playerHeading=this.exploreYaw=m.shore.yaw;this.runner.root.position.set(this.playerX,this.playerY,this.playerZ);
+    this.runner.root.visible=true;this.exploreFirst=false;this.explorePitch=0;this.exploreSpeed=0;this.playerVy=0;this.isGrounded=true;this.waterMode='land';this.keysHeld.clear();this.virtualSteer=0;this.touchAdvance=0;this.touchAccelerator=false;
+    if(complete){this.setCallout(m.state.interrupted?'Parasailing ended · water corridor obstructed':'Parasailing Experience complete');this.calloutTimer=4;this.updateChaseCamera(.04,0);this.pushHudSnapshot();}
+  }
+  private updateParasailing(dt:number,steer:number){
+    const m=this.parasail;if(!m)return;
+    const old={x:m.boat.x,z:m.boat.z};
+    m.state=stepFlight(m.plan,m.state,dt,steer,(x,z)=>this.boatWaterAt(x,z)&&!Number.isFinite(this.solidTop(x,z,.12)));
+    Object.assign(m.boat,boatPose(m.plan,m.state));
+    animateBoat(m.boat,this.elapsedTime,dt,true);
+    if(m.state.phase==='completed'){this.endParasailing(true);return;}
+    const pose=passengerPose(m.boat,m.state);
+    this.playerX=pose.x;this.playerY=pose.y+m.boat.root.position.y*(1-m.state.extension);this.playerZ=pose.z;this.playerHeading=m.boat.yaw;this.exploreSpeed=m.boat.speed;this.totalDistanceM+=Math.hypot(old.x-m.boat.x,old.z-m.boat.z);
+    this.runner.root.position.set(this.playerX,this.playerY,this.playerZ);this.runner.root.rotation.set(0,this.playerHeading,pose.roll);this.runner.root.visible=true;this.runner.contactShadow.visible=false;
+    animateRunnerRig(this.runner,{stridePhase:0,speedMps:0,isAirborne:false,isSliding:false,isGrinding:false,steerTilt:0,squashY:1,time:this.elapsedTime,dt,waterMode:'land'});
+    this.runner.leftArm.rotation.set(-.35,0,.9*m.state.extension);this.runner.rightArm.rotation.set(-.35,0,-.9*m.state.extension);
+    this.runner.leftLeg.rotation.x=-.22*m.state.extension;this.runner.rightLeg.rotation.x=-.22*m.state.extension;
+    const driver=m.boat.hull.localToWorld(new THREE.Vector3(.35,.50,.20));this.pedestrians?.attendant.setBoatDriver(driver,m.boat.yaw+Math.PI);
+    m.visual.update(m.boat,m.state,this.runner.root.position,pose.roll,this.exploreFirst,this.elapsedTime);
+    this.isGrounded=m.state.extension<.035;
+    this.waterEffectTimer-=dt;if(m.boat.speed>.3&&this.waterEffectTimer<=0){this.waterEffectTimer=.18;this.waterRipples?.emit(m.boat.x+Math.sin(m.boat.yaw)*2.8,m.boat.z+Math.cos(m.boat.yaw)*2.8,2,.48,m.boat.yaw);}
+    this.sound.setShoreFactor(1);this.sound.setGameplayState(true,m.boat.speed,false);this.updateChaseCamera(dt,this.exploreSpeed);void this.updateChunkStreaming(m.boat.x,m.boat.z,false);
+    this.hudThrottleTimer+=dt;if(this.hudThrottleTimer>=.08){this.hudThrottleTimer=0;this.pushHudSnapshot();}
+  }
+  private canBoardBus(){return !this.parasail&&!this.animal&&!this.busService?.mode&&!this.flying&&!this.inShop&&!this.occupiedBoat&&this.waterMode==='land'&&this.activeRoute.mode==='freeroam'&&!!this.busService?.nearby(this.playerX,this.playerZ,this.playerY);}
+  public interactBus():boolean{if(this.animal||this.parasail)return false;
     const bus=this.busService;if(!bus||this.gameState!=='playing'||this.activeRoute.mode!=='freeroam')return false;
     if(bus.mode){const q=bus.leave();if(!q){this.setCallout('Stop the bus before leaving');return true;}this.playerX=q.x;this.playerZ=q.z;this.playerY=Math.max(.45,this.walkSurface(q.x,q.z))+.04;this.setCallout('Left bus');}
     else{if(!this.canBoardBus()||!bus.board(this.playerX,this.playerZ,this.playerY))return false;this.exploreFirst=false;this.explorePitch=0;this.exploreYaw=bus.seat!.yaw;this.setCallout('599 · Upper deck passenger');}
@@ -1032,7 +1077,7 @@ export class LakelandEngine {
   }
   private nearShopDoor(): boolean {
     const stop = navigation.stops.find(place => place.id === 'black-sheep')!;
-    return this.activeRoute.mode === 'freeroam' && !this.flying && !this.busService?.mode && this.waterMode==='land'
+    return !this.parasail && this.activeRoute.mode === 'freeroam' && !this.flying && !this.busService?.mode && this.waterMode==='land'
       && Math.hypot(this.playerX - stop.spawn[0], this.playerZ - stop.spawn[1]) < 6;
   }
 
@@ -1081,7 +1126,7 @@ export class LakelandEngine {
   }
 
   private prepareRoute(route: RouteDefinition, prevRecord?: RouteRecord): void {
-    this.exitAnimal(false);this.animalTarget=null;
+    this.endParasailing(false);this.exitAnimal(false);this.animalTarget=null;
     this.prevRecord = prevRecord;
     this.releaseBoat();this.busService?.reset();this.inShop = false;
     this.exploreYaw = 0;
@@ -1491,7 +1536,7 @@ export class LakelandEngine {
       this.updatePhotoCamera(dt);
     }
 
-    for(const b of this.rowBoats)if(b!==this.occupiedBoat)animateBoat(b,this.elapsedTime,dt,false);
+    for(const b of this.rowBoats)if(b!==this.occupiedBoat&&b!==this.parasail?.boat)animateBoat(b,this.elapsedTime,dt,false);
     this.updateAmbientActors(dt);
     const animalThreats=[...(this.pedestrians?.threats()??[]),...(!this.animal&&!this.flying&&!this.busService?.mode&&this.playerY<4?[{x:this.playerX,z:this.playerZ,radius:3.5}]:[])];
     for(const a of this.animalSheep){
@@ -1596,6 +1641,7 @@ export class LakelandEngine {
       return;
     }
 
+    if(this.parasail){this.updateParasailing(dt,steer);return;}
     if(this.occupiedBoat){this.updateRowing(dt,steer);return;}
     if(this.busService?.mode){this.updateBus(dt,steer);return;}
 
@@ -1989,7 +2035,7 @@ export class LakelandEngine {
         this.playerZ - Math.cos(lookHeading));
       return;
     }
-    const backDist = roaming ? (this.busService?.mode?10:this.occupiedBoat?6.8:this.flying?7.2:5.4) : 5.2 + (speedMps / 32) * 1.4;
+    const backDist = roaming ? (this.busService?.mode?10:this.parasail?13:this.occupiedBoat?6.8:this.flying?7.2:5.4) : 5.2 + (speedMps / 32) * 1.4;
     const dropFactor = this.skyDropTimer > 0 ? this.skyDropTimer / 0.85 : 0;
     const height = 2.45 + dropFactor * dropFactor * 14.0;
 
@@ -2003,7 +2049,7 @@ export class LakelandEngine {
       const pitch=THREE.MathUtils.clamp(this.explorePitch,-.65,.65);
       desiredX=this.playerX-fx*backDist*Math.cos(pitch);
       desiredZ=this.playerZ-fz*backDist*Math.cos(pitch);
-      desiredY=this.playerY+(this.busService?.mode?5.0:this.occupiedBoat?2.8:this.flying?3.1:2.0)-backDist*Math.sin(pitch);
+      desiredY=this.playerY+(this.busService?.mode?5.0:this.parasail?4.5:this.occupiedBoat?2.8:this.flying?3.1:2.0)-backDist*Math.sin(pitch);
       // Use the same real roof envelope for camera clearance. The sweep samples
       // every 12cm instead of skipping large portions of the camera boom.
       const origin={x:this.playerX,y:this.playerY+1.5,z:this.playerZ};
@@ -2142,6 +2188,8 @@ export class LakelandEngine {
       insideShop: this.inShop,
       canEnterShop: this.nearShopDoor(),
       canTalkAttendant:this.canTalkAttendant(),
+      canStartParasail:this.canTalkAttendant()&&!this.attendantSelected,
+      parasailing:this.parasail?{phase:phaseLabel[this.parasail.state.phase],altitude:Math.max(0,this.playerY),canReturn:['preparing','takeoff','airborne'].includes(this.parasail.state.phase)}:undefined,
       characterSwitch:this.characterSwitchMarker(),
       nearLandmark: navigation.stops.find(stop => Math.hypot(stop.point[0] - this.playerX, stop.point[1] - this.playerZ) < 20)?.name,
       hearts: this.scoring.hearts,
@@ -2173,6 +2221,8 @@ export class LakelandEngine {
     this.sound.unlock();
 
     if (this.activeRoute.mode === 'freeroam') {
+      if(this.parasail){if(firstPress&&(e.code==='KeyT'||e.code==='KeyE'))this.returnParasailing();if(firstPress&&e.code==='KeyV')this.toggleExploreView();if(firstPress&&e.code==='KeyC')this.recenterExploreCamera();return;}
+      if(firstPress&&e.code==='KeyT'){this.startParasailing();return;}
       if(firstPress&&e.code==='Digit1')this.setExplorePace('walk');
       if(firstPress&&e.code==='Digit2')this.setExplorePace('run');
       if(firstPress&&e.code==='Digit3')this.setExplorePace('sprint');
@@ -2283,7 +2333,7 @@ export class LakelandEngine {
     this.materials?.waterUniforms.shoreMap.value?.dispose();
     this.materials?.weatheredDeck.dispose();
     this.exitAnimal(false);for(const a of this.animalSheep){a.root.removeFromParent();const gs=new Set<THREE.BufferGeometry>(),ms=new Set<THREE.Material>();a.root.traverse(o=>{if(o instanceof THREE.Mesh){gs.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])ms.add(m);}});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());}
-    this.pedestrians?.dispose();this.busService?.dispose();this.waterheadLife?.dispose();this.waterRipples?.dispose();disposeBoats(this.rowBoats);this.shop?.dispose();
+    this.endParasailing(false);this.pedestrians?.dispose();this.busService?.dispose();this.waterheadLife?.dispose();this.waterRipples?.dispose();disposeBoats(this.rowBoats);this.shop?.dispose();
     this.textures?.dispose();
     this.sound.dispose();
     this.renderer?.dispose();

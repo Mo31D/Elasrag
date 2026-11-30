@@ -27,6 +27,8 @@ export interface GameHUDProps {
   onToggleFlight:()=>void;
   onWaterInteract:()=>void;
   onTalkAttendant:()=>void;
+  onParasail:()=>void;
+  onParasailReturn:()=>void;
   onSwitchCharacter:()=>void;
   onSelectAnimal:(x:number,y:number)=>void;
   onExitAnimal:()=>void;
