@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { stockGhyllProfile, BRIDGE_HOUSE_ID } from '../geo/stockGhyll';
 import { buildStockGhyll } from './stockGhyll';
+import { buildMappedWaterAreas } from './mappedWaterAreas';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type {
   BuildingFeature,
@@ -297,12 +298,15 @@ function terrainGeometry(terrain: TerrainGridData | null, stream:ReturnType<type
   const coarseX = coordinateAxis(terrain?.minX ?? -3500, terrain?.maxX ?? 5000, 150);
   const coarseZ = coordinateAxis(terrain?.minZ ?? -3000, terrain?.maxZ ?? 17500, 260);
   const detail = terrain?.detail;
+  const wide=terrain?.wideDetail;
+  const wideX=wide?insertDetail(coarseX,coordinateAxis(wide.minX,wide.maxX,wide.cols-1)):coarseX;
+  const wideZ=wide?insertDetail(coarseZ,coordinateAxis(wide.minZ,wide.maxZ,wide.rows-1)):coarseZ;
   const fineX = detail
-    ? insertDetail(coarseX, coordinateAxis(detail.minX, detail.maxX, detail.cols - 1))
-    : coarseX;
+    ? insertDetail(wideX, coordinateAxis(detail.minX, detail.maxX, detail.cols - 1))
+    : wideX;
   const originalRows = detail
-    ? insertDetail(coarseZ, coordinateAxis(detail.minZ, detail.maxZ, detail.rows - 1))
-    : coarseZ;
+    ? insertDetail(wideZ, coordinateAxis(detail.minZ, detail.maxZ, detail.rows - 1))
+    : wideZ;
   // Keep 4 m DTM rows across the town; refine only the short reach beside Bridge House.
   // The earlier whole-reach 1 m row insertion multiplied the entire terrain width.
   const rows=[...new Set([...originalRows,...stream.rows.filter(z=>Math.abs(z+1744.5)<35&&z%2===0)])].sort((a,b)=>a-b);
@@ -313,7 +317,7 @@ function terrainGeometry(terrain: TerrainGridData | null, stream:ReturnType<type
   let previousStart = 0;
   for (const z of rows) {
     const start = positions.length / 3;
-    const originalAxis = detail && z >= detail.minZ && z <= detail.maxZ ? fineX : coarseX;
+    const originalAxis = detail && z >= detail.minZ && z <= detail.maxZ ? fineX : wide && z>=wide.minZ && z<=wide.maxZ ? wideX : coarseX;
     const extra=stream.columns(z).filter(x=>x%2===0);
     const axis=extra.length?[...new Set([...originalAxis,...extra])].sort((a,b)=>a-b):originalAxis;
     for (const x of axis) {
@@ -438,6 +442,7 @@ export function buildTerrainAndWaterMeshes(
   terrainMesh.add(buildStockGhyll(stream));
   const sample=triangleGround(pos,index,8);
   geo.dispose();
+  terrainMesh.add(buildMappedWaterAreas(lake,(x,z)=>sample(x,z)??sampleTerrainHeight(terrain,x,z),terrain?.wideDetail));
 
   materials.waterUniforms.shoreMap.value = buildWaterheadShoreDistance(lake);
   const waterMesh = new THREE.Mesh(lakeGeometry(lake), materials.waterMat);

@@ -50,6 +50,7 @@ export class RegionManager {
           throw new Error('Incompatible Ambleside terrain survey');
         }
         this.terrain.detail = survey.detail;
+        this.terrain.wideDetail = survey.wideDetail;
       }
     }
     this.availableChunkSet = new Set(this.manifest.availableChunks);

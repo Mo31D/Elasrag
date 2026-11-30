@@ -70,7 +70,14 @@ export function sampleTerrainHeight(
 ): number {
   if (!terrain || terrain.heights.length === 0) return proceduralFallbackHeight(x, z);
   const detail = terrain.detail;
-  const base = (px: number, pz: number) => sampleGrid(terrain, px, pz) ?? proceduralFallbackHeight(px, pz);
+  const base = (px: number, pz: number) => {
+    const coarse=sampleGrid(terrain,px,pz)??proceduralFallbackHeight(px,pz);
+    const wide=terrain.wideDetail;
+    if(!wide||px<wide.minX||px>wide.maxX||pz<wide.minZ||pz>wide.maxZ)return coarse;
+    const measured=sampleGrid(wide,px,pz);
+    const blend=Math.min(1,Math.min(px-wide.minX,wide.maxX-px,pz-wide.minZ,wide.maxZ-pz)/85);
+    return measured==null?coarse:coarse+(measured-coarse)*blend;
+  };
   if (!detail || x < detail.minX || x > detail.maxX || z < detail.minZ || z > detail.maxZ) {
     return base(x, z);
   }

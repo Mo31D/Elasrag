@@ -36,6 +36,7 @@ export interface TerrainGridData {
   lakeDatumM: number;
   heights: number[];
   /** Optional high-resolution UK Environment Agency LiDAR DTM overlay (e.g., Waterhead-Ambleside) */
+  wideDetail?: TerrainGridData["detail"];
   detail?: {
     rows: number;
     cols: number;
@@ -51,6 +52,7 @@ export interface TerrainGridData {
 export interface LakeData {
   outerRings: Array<Array<[number, number]>>;
   innerRings: Array<Array<[number, number]>>;
+  waterAreas?: Array<{id:number;kind:string;name:string;rings:Array<Array<[number,number]>>}>;
   waterways: Array<{
     id: number;
     name?: string;
