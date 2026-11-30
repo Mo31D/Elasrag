@@ -301,7 +301,9 @@ function terrainGeometry(terrain: TerrainGridData | null, stream:ReturnType<type
   const originalRows = detail
     ? insertDetail(coarseZ, coordinateAxis(detail.minZ, detail.maxZ, detail.rows - 1))
     : coarseZ;
-  const rows=[...new Set([...originalRows,...stream.rows])].sort((a,b)=>a-b);
+  // Keep 4 m DTM rows across the town; refine only the short reach beside Bridge House.
+  // The earlier whole-reach 1 m row insertion multiplied the entire terrain width.
+  const rows=[...new Set([...originalRows,...stream.rows.filter(z=>Math.abs(z+1744.5)<35&&z%2===0)])].sort((a,b)=>a-b);
   const positions: number[] = [];
   const indices: number[] = [];
   const uv: number[] = [];
@@ -310,7 +312,7 @@ function terrainGeometry(terrain: TerrainGridData | null, stream:ReturnType<type
   for (const z of rows) {
     const start = positions.length / 3;
     const originalAxis = detail && z >= detail.minZ && z <= detail.maxZ ? fineX : coarseX;
-    const extra=stream.columns(z);
+    const extra=stream.columns(z).filter(x=>x%2===0);
     const axis=extra.length?[...new Set([...originalAxis,...extra])].sort((a,b)=>a-b):originalAxis;
     for (const x of axis) {
       positions.push(x, 0, z);
@@ -432,7 +434,7 @@ export function buildTerrainAndWaterMeshes(
     terrainMesh.add(mesh);
   }
   terrainMesh.add(buildStockGhyll(stream));
-  const sample=triangleGround(pos,index);
+  const sample=triangleGround(pos,index,8);
   geo.dispose();
 
   materials.waterUniforms.shoreMap.value = buildWaterheadShoreDistance(lake);

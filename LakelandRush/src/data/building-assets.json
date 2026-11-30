@@ -143,10 +143,7 @@
     "lod": [
       "bridge-house.glb"
     ],
-    "collision": "Existing geographic footprint",
-    "scanRegistration": "Suspended: UV corruption observed in production on iPhone; original authored model restored pending texture-preserving replacement.",
-    "scanSource": "https://sketchfab.com/3d-models/bridge-house-312cdbb9d9194c1fbf98bf9db0cbb3bc",
-    "scanLicense": "CC BY 4.0 — CT Aerial Surveys"
+    "collision": "Existing geographic footprint"
   },
   {
     "buildingId": 423190096,

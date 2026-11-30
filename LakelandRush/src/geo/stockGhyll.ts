@@ -10,7 +10,13 @@ export const CHANNEL_HALF_WIDTH=1.65;
 const BANK_BLEND=2.5, CELL=16;
 type Point={x:number;z:number;y:number};
 type Segment={a:Point;b:Point};
+const profileCache=new WeakMap<TerrainGridData,{lake:LakeData|null;profile:ReturnType<typeof createProfile>}>();
 export function stockGhyllProfile(lake:LakeData|null,terrain:TerrainGridData|null){
+ if(!terrain)return createProfile(lake,terrain);
+ const cached=profileCache.get(terrain);if(cached&&cached.lake===lake)return cached.profile;
+ const profile=createProfile(lake,terrain);profileCache.set(terrain,{lake,profile});return profile;
+}
+function createProfile(lake:LakeData|null,terrain:TerrainGridData|null){
   const detail=terrain?.detail;
   const way=lake?.waterways?.find(w=>w.id===STOCK_GHYLL_ID);
   const points:Point[]=[];

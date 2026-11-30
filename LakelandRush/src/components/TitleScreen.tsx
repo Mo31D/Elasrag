@@ -202,7 +202,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       {/* Bottom Safe-Margin Control Hint */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs text-slate-300/90 pointer-events-none">
         <span>A / D Steer · Space / W Jump &amp; Vault · S Slide · Esc Pause · M Mute</span>
-        <span>Map data © OpenStreetMap contributors · EU-DEM 25m · <a className="pointer-events-auto underline" href={`${import.meta.env.BASE_URL}regions/windermere/scans/ATTRIBUTION.md`} target="_blank" rel="noreferrer">3D scan credits</a></span>
+        <span>Map data © OpenStreetMap contributors · EU-DEM 25m</span>
       </div>
     </div>
   );

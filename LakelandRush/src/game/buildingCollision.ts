@@ -22,8 +22,18 @@ export function solidHeight(c:SolidCollider,x:number,z:number,r:number):number{
  // Keep mapped wall volume solid even if an asset has incomplete roof geometry.
  return Number.isFinite(top)?top:c.topY;
 }
+const CELL=16;
+const colliderBins=new WeakMap<SolidCollider[],Map<string,SolidCollider[]>>();
 export function highestSolid(colliders:Iterable<SolidCollider>,x:number,z:number,r:number):number{
- let top=-Infinity;for(const c of colliders)top=Math.max(top,solidHeight(c,x,z,r));return top;
+ let top=-Infinity;
+ if(!Array.isArray(colliders)||colliders.length<16){for(const c of colliders)top=Math.max(top,solidHeight(c,x,z,r));return top;}
+ // Chunk collider arrays are immutable after construction; cache spatial bins per chunk.
+ let bins=colliderBins.get(colliders);
+ if(!bins){bins=new Map();for(const c of colliders){
+  for(let i=Math.floor(c.minX/CELL);i<=Math.floor(c.maxX/CELL);i++)for(let j=Math.floor(c.minZ/CELL);j<=Math.floor(c.maxZ/CELL);j++){const k=i+':'+j,list=bins.get(k);if(list)list.push(c);else bins.set(k,[c]);}
+ }colliderBins.set(colliders,bins);}
+ for(let i=Math.floor((x-r)/CELL);i<=Math.floor((x+r)/CELL);i++)for(let j=Math.floor((z-r)/CELL);j<=Math.floor((z+r)/CELL);j++)for(const c of bins.get(i+':'+j)??[])top=Math.max(top,solidHeight(c,x,z,r));
+ return top;
 }
 export function blocksMove(top:number,feet:number,currentTop:number,grounded:boolean):boolean{
  if(!Number.isFinite(top)||feet>=top+ROOF_SKIN-.001)return false;

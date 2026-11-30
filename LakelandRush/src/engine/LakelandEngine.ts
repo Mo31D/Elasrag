@@ -200,6 +200,14 @@ export class LakelandEngine {
   private ambientActorsGroup = new THREE.Group();
 
   private isSoftwareGl = false;
+  private readonly mobileDevice = navigator.maxTouchPoints > 0 && (matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent));
+  private autoPixelRatio=1;
+  private qualityTime=0;
+  private qualityFrames=0;
+  private lastStreamingCheck=-Infinity;
+  private lastDecorUpdate=-Infinity;
+  private streamCenter: [number,number]=[0,0];
+  private chunkRadius(){return this.settings.graphics==='low'||(this.settings.graphics==='auto'&&this.mobileDevice)?1:2;}
   private disposed = false;
   private resizeObserver: ResizeObserver | null = null;
   private frameId = 0;
@@ -328,7 +336,7 @@ export class LakelandEngine {
       const height = Math.max(1, this.container.clientHeight || window.innerHeight);
 
       this.renderer = new THREE.WebGLRenderer({
-        antialias: !this.isSoftwareGl,
+        antialias: !this.isSoftwareGl && (!this.mobileDevice || this.settings.graphics==='high' || this.settings.graphics==='ultra'),
         powerPreference: 'high-performance',
       });
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -433,11 +441,7 @@ export class LakelandEngine {
         this.roofDetailMaps.add(texture);
       }
       const assetResults = await Promise.allSettled(buildingAssets.filter(asset=>!usesReferenceStreetBuilding(asset.buildingId)).map(async asset => {
-        // Load only the corrected UV-preserving scan when the verified asset is installed.
-        const originalUrl = `${import.meta.env.BASE_URL}${asset.assetUrl}`;
-        const { scene } = asset.buildingId === 389884072
-          ? await assetLoader.loadAsync(`${import.meta.env.BASE_URL}regions/windermere/scans/assets/bridge_house_uv_fixed_low.glb`).catch(() => assetLoader.loadAsync(originalUrl))
-          : await assetLoader.loadAsync(originalUrl);
+        const { scene } = await assetLoader.loadAsync(`${import.meta.env.BASE_URL}${asset.assetUrl}`);
         scene.traverse(object => {
           if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.MeshStandardMaterial)) return;
           const material = object.material;
@@ -486,7 +490,9 @@ export class LakelandEngine {
         (x,z)=>this.walkSurface(x,z),(x,z,r)=>this.waterRipples?.emit(x,z,r));
 
       this.createExploreSheep();
-      if (!this.isSoftwareGl) {
+      // Mobile drivers pay a large synchronous shader compilation cost here.
+      // Let visible materials compile naturally instead of precompiling all nearby meshes.
+      if (!this.isSoftwareGl && !this.mobileDevice) {
         this.renderer.compile(this.scene, this.camera);
       }
 
@@ -720,23 +726,23 @@ export class LakelandEngine {
 
   private applyGraphicsPreset(): void {
     if (!this.renderer) return;
-    if (this.isSoftwareGl) {
-      this.renderer.setPixelRatio(1);
-      this.renderer.shadowMap.enabled = false;
-      return;
-    }
-    const preset = this.settings.graphics;
-    const dpr = window.devicePixelRatio || 1;
-    if (preset === 'low') {
-      this.renderer.setPixelRatio(Math.min(dpr, 1));
-      this.renderer.shadowMap.enabled = false;
-    } else if (preset === 'medium') {
-      this.renderer.setPixelRatio(Math.min(dpr, 1.35));
-      this.renderer.shadowMap.enabled = true;
-    } else {
-      this.renderer.setPixelRatio(Math.min(dpr, 2));
-      this.renderer.shadowMap.enabled = true;
-    }
+    this.qualityTime=0;this.qualityFrames=0;
+    const preset=this.settings.graphics,dpr=window.devicePixelRatio||1;
+    this.autoPixelRatio=Math.min(dpr,this.mobileDevice?1:1.5);
+    const ratio=this.isSoftwareGl?1:preset==='auto'?this.autoPixelRatio:preset==='low'?Math.min(dpr,.85):preset==='medium'?Math.min(dpr,1.25):Math.min(dpr,2);
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.shadowMap.enabled=!this.isSoftwareGl&&preset!=='low'&&!(preset==='auto'&&this.mobileDevice);
+    this.lastStreamingCheck=-Infinity;
+  }
+
+  private adaptGraphics(rawDt:number){
+    if(this.isSoftwareGl||!this.mobileDevice||this.settings.graphics!=='auto'||this.gameState!=='playing'||document.hidden||rawDt>.5){this.qualityTime=0;this.qualityFrames=0;return;}
+    this.qualityTime+=rawDt;this.qualityFrames++;
+    if(this.qualityTime<3)return;
+    const fps=this.qualityFrames/this.qualityTime;this.qualityTime=0;this.qualityFrames=0;
+    const cap=Math.min(window.devicePixelRatio||1,1.15);
+    const next=Math.max(.7,Math.min(cap,this.autoPixelRatio+(fps<34?-.1:fps>55?.05:0)));
+    if(Math.abs(next-this.autoPixelRatio)>.025){this.autoPixelRatio=next;this.renderer.setPixelRatio(next);}
   }
 
   public selectRoute(route: RouteDefinition, prevRecord?: RouteRecord): void {
@@ -1367,11 +1373,18 @@ export class LakelandEngine {
 
   private async updateChunkStreaming(x: number, z: number, immediate = false): Promise<void> {
     const [cx, cz] = this.region.getChunkKeyForWorld(x, z);
-    const radius = this.settings.graphics === 'low' ? 1 : 2;
+    const now=performance.now();
+    const changed=cx!==this.streamCenter[0]||cz!==this.streamCenter[1];
+    if(!immediate&&!changed&&now-this.lastStreamingCheck<200)return;
+    this.lastStreamingCheck=now;this.streamCenter=[cx,cz];
+    const radius=this.chunkRadius();
     const tasks: Array<Promise<void>> = [];
 
-    for (let dx = -radius; dx <= radius; dx++) {
-      for (let dz = -radius; dz <= radius; dz++) {
+    const offsets:Array<[number,number]>=[];
+    for(let dx=-radius;dx<=radius;dx++)for(let dz=-radius;dz<=radius;dz++)offsets.push([dx,dz]);
+    offsets.sort((a,b)=>a[0]*a[0]+a[1]*a[1]-b[0]*b[0]-b[1]*b[1]);
+    for(const [dx,dz] of offsets){
+        if(!immediate&&this.loadingChunkKeys.size>=3)break;
         const kx = cx + dx;
         const kz = cz + dz;
         const key = `${kx}_${kz}`;
@@ -1381,7 +1394,7 @@ export class LakelandEngine {
         const task = this.region
           .ensureChunk(kx, kz)
           .then((chunkData) => {
-            if (this.disposed) return;
+            if (this.disposed||Math.abs(kx-this.streamCenter[0])>this.chunkRadius()+1||Math.abs(kz-this.streamCenter[1])>this.chunkRadius()+1) return;
             const built = buildChunkGroup(
               chunkData,
               this.region.terrain,
@@ -1397,7 +1410,6 @@ export class LakelandEngine {
             this.loadingChunkKeys.delete(key);
           });
         tasks.push(task);
-      }
     }
 
     // Evict distant chunks to keep memory bounded
@@ -1458,6 +1470,7 @@ export class LakelandEngine {
       this.fpsFrames = 0;
     }
 
+    this.adaptGraphics(rawDt);
     this.elapsedTime += dt;
     this.materials.waterUniforms.uTime.value = this.elapsedTime;
 
@@ -1520,9 +1533,12 @@ export class LakelandEngine {
       this.materials.waterUniforms.uTime.value = 14;
     }
     this.atmosphere?.dome.position.copy(this.camera.position);
-    for (const chunk of this.loadedChunks.values()) {
-      chunk.updateSignage(this.camera.position.x, this.camera.position.z,
-        !view && this.gameState === 'playing' && this.activeRoute?.mode === 'freeroam' && this.exploreLabels,this.camera.position.y);
+    if(view||now-this.lastDecorUpdate>=125){
+      this.lastDecorUpdate=now;
+      for (const chunk of this.loadedChunks.values()) {
+        chunk.updateSignage(this.camera.position.x, this.camera.position.z,
+          !view && this.gameState === 'playing' && this.activeRoute?.mode === 'freeroam' && this.exploreLabels,this.camera.position.y);
+      }
     }
     this.renderer.render(this.inShop && this.shop ? this.shop.scene : this.scene, this.camera);
     if (view) {
