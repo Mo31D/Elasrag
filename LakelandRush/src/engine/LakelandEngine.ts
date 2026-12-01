@@ -21,7 +21,7 @@ import { createBlackSheepInterior } from './shopInterior';
 import navigation from '../data/ambleside-navigation.json';
 import { createAtmosphere } from './atmosphere';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import {anchoredSun,pixelRatioLimit,recoveryAction,type RenderTier} from './renderPolicy';
+import {anchoredSun,pixelRatioLimit,recoveryAction,preferredRatio,adaptRatio,type RenderTier} from './renderPolicy';
 import {
   applyCollisionPenalty,
   awardFlowEvent,
@@ -174,6 +174,7 @@ export class LakelandEngine {
   private camera!: THREE.PerspectiveCamera;
   private sunLight!: THREE.DirectionalLight;
   private hemiLight!: THREE.HemisphereLight;
+  private fillLight!: THREE.AmbientLight;
   private fog!: THREE.FogExp2;
 
   private textures!: ProceduralTextureSet;
@@ -384,6 +385,7 @@ export class LakelandEngine {
       // Balanced Warm Sun + Cool Sky Hemisphere Fill
       this.hemiLight = new THREE.HemisphereLight(0xcbe4f9, 0x3b4932, 0.95);
       this.scene.add(this.hemiLight);
+      this.fillLight=new THREE.AmbientLight(0xf1f5f8,.34);this.scene.add(this.fillLight);
 
       this.sunLight = new THREE.DirectionalLight(0xfff1d6, 2.2);
       this.sunLight.position.set(160, 220, 120);
@@ -401,7 +403,7 @@ export class LakelandEngine {
       this.scene.add(this.sunLight);
       this.scene.add(this.sunLight.target);
 
-      const maxAniso = Math.min(this.renderer.capabilities.getMaxAnisotropy(),this.mobileDevice||this.safeGraphics?2:8);
+      const maxAniso = Math.min(this.renderer.capabilities.getMaxAnisotropy(),this.safeGraphics?2:this.mobileDevice?4:8);
       this.textures = createProceduralTextureSet(maxAniso);
       const [surfaceResult, regionResult] = await Promise.allSettled([
         loadBuildingSurfaces(maxAniso),
@@ -653,8 +655,8 @@ export class LakelandEngine {
         sunColor: 0xfff3d6,
         sunInt: 2.55,
         hemiSky: 0xd4e4ee,
-        hemiGround: 0x777b6a,
-        hemiInt: 1.35,
+        hemiGround: 0x9a9e8c,
+        hemiInt: 1.55,
         sunPos: [-125, 170, 145],
         windowGlow: 0.12,
         rain: false,
@@ -665,8 +667,8 @@ export class LakelandEngine {
         sunColor: 0xe2e8f0,
         sunInt: 1.35,
         hemiSky: 0xcbd5e1,
-        hemiGround: 0x374151,
-        hemiInt: 1.15,
+        hemiGround: 0x78828d,
+        hemiInt: 1.4,
         sunPos: [90, 240, 80],
         windowGlow: 0.25,
         rain: false,
@@ -677,8 +679,8 @@ export class LakelandEngine {
         sunColor: 0xbcd0e0,
         sunInt: 1.05,
         hemiSky: 0x94a3b8,
-        hemiGround: 0x263238,
-        hemiInt: 1.0,
+        hemiGround: 0x52636d,
+        hemiInt: 1.2,
         sunPos: [60, 210, 90],
         windowGlow: 0.55,
         rain: true,
@@ -689,8 +691,8 @@ export class LakelandEngine {
         sunColor: 0xf1f5f9,
         sunInt: 1.2,
         hemiSky: 0xe2e8f0,
-        hemiGround: 0x475569,
-        hemiInt: 1.2,
+        hemiGround: 0x87919a,
+        hemiInt: 1.4,
         sunPos: [120, 170, 60],
         windowGlow: 0.35,
         rain: false,
@@ -732,6 +734,7 @@ export class LakelandEngine {
     this.hemiLight.color.setHex(p.hemiSky);
     this.hemiLight.groundColor.setHex(p.hemiGround);
     this.hemiLight.intensity = p.hemiInt;
+    if(this.fillLight)this.fillLight.intensity=weather==='night'?.12:weather==='sunset'?.28:.38;
     const sky = this.atmosphere?.uniforms;
     if (sky) {
       sky.horizon.value.set(weather === 'clear' ? 0xbacdd3 : p.sky);
@@ -758,10 +761,10 @@ export class LakelandEngine {
     this.qualityTime=0;this.qualityFrames=0;
     const preset=this.settings.graphics,dpr=window.devicePixelRatio||1;
     const limited=this.mobileDevice||this.safeGraphics;
-    this.autoPixelRatio=Math.min(dpr,limited?(this.safeGraphics?.6:.75):1.5);
-    const requested=preset==='auto'?this.autoPixelRatio:preset==='low'?Math.min(dpr,.75):preset==='medium'?Math.min(dpr,1.25):Math.min(dpr,2);
     const cap=this.pixelCap();
-    this.renderer.setPixelRatio(this.isSoftwareGl?Math.min(1,cap):Math.min(requested,cap));
+    const requested=preferredRatio(this.renderTier(),preset,dpr,cap);
+    this.autoPixelRatio=this.isSoftwareGl?Math.min(1,requested):requested;
+    this.renderer.setPixelRatio(this.autoPixelRatio);
     this.renderer.shadowMap.enabled=!limited&&!this.isSoftwareGl&&preset!=='low';
     if(this.sunLight){this.sunLight.castShadow=this.renderer.shadowMap.enabled;if(!this.sunLight.castShadow&&this.sunLight.shadow.map){this.sunLight.shadow.map.dispose();this.sunLight.shadow.map=null;}}
     this.lastStreamingCheck=-Infinity;
@@ -770,10 +773,10 @@ export class LakelandEngine {
   private adaptGraphics(rawDt:number){
     if(this.isSoftwareGl||this.safeGraphics||!this.mobileDevice||this.settings.graphics!=='auto'||this.gameState!=='playing'||document.hidden||rawDt>.5){this.qualityTime=0;this.qualityFrames=0;return;}
     this.qualityTime+=rawDt;this.qualityFrames++;
-    if(this.qualityTime<3)return;
+    if(this.qualityTime<6)return;
     const fps=this.qualityFrames/this.qualityTime;this.qualityTime=0;this.qualityFrames=0;
     const cap=this.pixelCap();
-    const next=Math.min(cap,Math.max(.55,this.autoPixelRatio+(fps<34?-.1:fps>55?.05:0)));
+    const next=adaptRatio(this.renderer.getPixelRatio(),fps,cap);
     if(Math.abs(next-this.autoPixelRatio)>.025){this.autoPixelRatio=next;this.renderer.setPixelRatio(next);}
   }
 
@@ -2478,6 +2481,7 @@ export class LakelandEngine {
     this.camera.updateProjectionMatrix();
     const cap=this.pixelCap();
     if(this.renderer.getPixelRatio()>cap)this.renderer.setPixelRatio(cap);
+    this.autoPixelRatio=this.renderer.getPixelRatio();
     this.renderer.setSize(width,height,false);
   };
 

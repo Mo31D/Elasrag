@@ -213,7 +213,7 @@ export function createWorldMaterials(
   // Animated Lake Windermere Water Material using MeshStandardMaterial + onBeforeCompile
   const waterUniforms: WorldMaterials['waterUniforms'] = { uTime: { value: 0 }, shoreMap: { value: null } };
   const waterMat = new THREE.MeshStandardMaterial({
-    color: 0x163b42,
+    color: 0x315a65,
     roughness: 0.39,
     metalness: 0.02,
     envMapIntensity: .28,
@@ -243,13 +243,13 @@ export function createWorldMaterials(
                         cos(vWorldPos.x * 0.07 - vWorldPos.z * 0.18 - uTime * 1.3);
         vec3 viewDir = normalize(cameraPosition - vWorldPos);
         float grazing = pow(1.0 - clamp(viewDir.y, 0.0, 1.0), 4.0);
-        vec3 reflectedSky = mix(vec3(.035,.085,.105),vec3(.115,.20,.235),.5+.5*shimmer);
+        vec3 reflectedSky = mix(vec3(.065,.125,.15),vec3(.19,.29,.34),.5+.5*shimmer);
         vec2 shoreUv = (vWorldPos.xz-shoreBounds.xy)/shoreBounds.zw;
         float inBounds = step(0.0,shoreUv.x)*step(shoreUv.x,1.0)*step(0.0,shoreUv.y)*step(shoreUv.y,1.0);
         float proximity = texture2D(shoreMap,shoreUv).r;
         float shallows = inBounds*(1.0-smoothstep(.0,.50,proximity));
-        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.055,.092,.065),shallows*.63);
-        diffuseColor.rgb = mix(diffuseColor.rgb, reflectedSky, grazing * .62);
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.095,.14,.10),shallows*.50);
+        diffuseColor.rgb = mix(diffuseColor.rgb, reflectedSky, grazing * .53);
         diffuseColor.rgb += vec3(0.003, 0.008, 0.010) * shimmer;
         `,
       ).replace(
@@ -261,7 +261,8 @@ export function createWorldMaterials(
           sin(vWorldPos.z * 1.65 - vWorldPos.x * 1.01 - uTime * 1.1)
         );
         wave += vec2(sin(vWorldPos.z*2.97+uTime*1.96),cos(vWorldPos.x*3.83-uTime*1.6))*.37;
-        normal = normalize(normal + mat3(viewMatrix) * vec3(wave.x, 0.0, wave.y) * 0.052);
+        float waveDetail=1.0-smoothstep(.08,.55,max(length(dFdx(vWorldPos.xz)),length(dFdy(vWorldPos.xz))));
+        normal = normalize(normal + mat3(viewMatrix) * vec3(wave.x, 0.0, wave.y) * mix(.014,.048,waveDetail));
         `,
       );
   };
@@ -1207,11 +1208,11 @@ export function buildChunkGroup(
   if (broadleafs.length > 0) {
     const trunkGeo = new THREE.CylinderGeometry(0.18, 0.3, 2.2, 6);
     trunkGeo.translate(0, 1.1, 0);
-    const b1 = new THREE.IcosahedronGeometry(1.45, quality?1:2);
+    const b1 = new THREE.IcosahedronGeometry(1.45, quality===2?1:2);
     b1.scale(1.14,1.08,.88);b1.translate(0, 3.3, 0);
-    const b2 = new THREE.IcosahedronGeometry(1.05, quality?1:2);
+    const b2 = new THREE.IcosahedronGeometry(1.05, quality===2?1:2);
     b2.scale(1.15,.85,1);b2.translate(.72, 2.9, .42);
-    const b3 = new THREE.IcosahedronGeometry(1.12, quality?1:2);
+    const b3 = new THREE.IcosahedronGeometry(1.12, quality===2?1:2);
     b3.scale(.92,1.15,.94);b3.translate(-.55,3.15,-.32);
     const crownGeo = mergeGeometries([b1, b2,b3], false)!;
     b3.dispose();
