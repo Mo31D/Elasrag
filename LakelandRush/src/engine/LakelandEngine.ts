@@ -1705,7 +1705,7 @@ export class LakelandEngine {
     this.renderer.render(this.inShop && this.shop ? this.shop.scene : this.scene, this.camera);
     if(now-this.lastRenderAudit>=1000){
       this.lastRenderAudit=now;const {render,memory}=this.renderer.info;
-      this.renderer.domElement.dataset.renderStats=JSON.stringify({calls:render.calls,triangles:render.triangles,textures:memory.textures,geometries:memory.geometries,chunks:this.loadedChunks.size,weather:this.settings.weather,sunOffset:this.sunOffset,tier:this.renderTier(),ratio:this.renderer.getPixelRatio()});
+      this.renderer.domElement.dataset.renderStats=JSON.stringify({calls:render.calls,triangles:render.triangles,textures:memory.textures,geometries:memory.geometries,chunks:this.loadedChunks.size,weather:this.settings.weather,sunOffset:this.sunOffset,sunVector:this.sunLight.position.clone().sub(this.sunLight.target.position).toArray(),tier:this.renderTier(),ratio:this.renderer.getPixelRatio()});
     }
     if (view) {
       const { render, memory } = this.renderer.info;

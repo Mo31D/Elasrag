@@ -15,7 +15,9 @@ for (const name of ['assets', 'regions']) {
   const source = new URL(name, dist);
   await readdir(source);
   const target = new URL(name, root);
-  await rm(target, { recursive: true, force: true });
+  if(name==='regions')await rm(target, { recursive: true, force: true });
+  // Hashed JS/CSS assets are immutable. Retain the previous bundles so cached
+  // HTML from an open Safari tab does not point to a deleted module.
   await cp(source, target, { recursive: true });
 }
 // Optional AI Studio assets already live at src/assets when present.

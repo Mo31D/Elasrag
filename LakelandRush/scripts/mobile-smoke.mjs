@@ -87,6 +87,10 @@ try{
  await page.getByTestId('floating-joystick').waitFor({timeout:60000});
  await page.getByRole('button',{name:'Clear waypoint',exact:true}).waitFor();
  await page.screenshot({path:dir+'/arrival.png'});
+ await page.waitForFunction(()=>!!document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-render-stats'));
+ const stats=await page.getByTestId('world-renderer').evaluate(el=>JSON.parse(el.getAttribute('data-render-stats')));
+ assert.ok(stats.sunOffset.every((v,i)=>Math.abs(v-stats.sunVector[i])<1e-5),'light direction stays fixed after fast travel');
+ console.log('RENDER_STATS',JSON.stringify(stats));
  // Run all mapped sprint levels in the same browser session, then repeat one.
  // This covers route selection, launch, cleanup, and returning from distant towns.
  await page.getByRole('button',{name:'Pause and settings menu'}).click();
@@ -110,10 +114,10 @@ try{
  // Simulate the exact browser context-loss event and exercise the recovery link.
  await page.getByTestId('world-renderer').evaluate(canvas=>{
    const gl=canvas.getContext('webgl2');const ext=gl?.getExtension('WEBGL_lose_context');
-   if(!ext)throw Error('Missing WEBGL_lose_context');ext.loseContext();
+   if(!ext)throw Error('Missing WEBGL_lose_context');window.__smokeContextExtension=ext;ext.loseContext();
  });
  await page.getByRole('button',{name:'Restart in compatibility mode'}).waitFor({timeout:15000});
- await page.getByTestId('world-renderer').evaluate(canvas=>canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.restoreContext());
+ await page.evaluate(()=>window.__smokeContextExtension.restoreContext());
  await page.getByRole('button',{name:'Restart in compatibility mode'}).waitFor({state:'hidden',timeout:15000});
  await page.waitForFunction(()=>JSON.parse(document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-render-stats')||'{}').tier==='compatibility');
  console.log('PASS: restored original WebGL context without page reload');

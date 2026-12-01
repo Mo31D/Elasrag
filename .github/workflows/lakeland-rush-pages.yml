@@ -12,6 +12,7 @@ on:
       - 'LakelandRush/package.json'
       - 'LakelandRush/bun.lock'
       - 'LakelandRush/scripts/stage-pages.mjs'
+      - 'LakelandRush/scripts/mobile-smoke.mjs'
       - '.github/workflows/lakeland-rush-pages.yml'
   workflow_dispatch:
 
@@ -26,7 +27,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,6 +44,24 @@ jobs:
           bun install --frozen-lockfile
           npm run lint
           node --import tsx --test src/{geo,game}/*.test.ts
+          VITE_ENABLE_CRUISE_TEST=1 npm run build -- --base=/LakelandRush/
+      - name: Require browser regression before production staging
+        working-directory: LakelandRush
+        run: |
+          npm install --prefix "$RUNNER_TEMP/lakeland-playwright" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/lakeland-playwright/node_modules/.bin/playwright" install --with-deps chromium
+          npm run preview -- --base=/LakelandRush/ --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/lakeland-vite.log" 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/LakelandRush/ >/dev/null && break; sleep 1; done
+          CRUISE_SMOKE=1 PLAYWRIGHT_MODULE="$RUNNER_TEMP/lakeland-playwright/node_modules/playwright" node scripts/mobile-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lakeland-release-browser-evidence
+          path: LakelandRush/smoke-evidence/
+          if-no-files-found: ignore
+      - name: Stage production build without test-only entry points
+        working-directory: LakelandRush
+        run: |
           npm run build -- --base=/LakelandRush/
           node scripts/stage-pages.mjs
       - name: Publish game files without changing other project paths
