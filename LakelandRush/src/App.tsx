@@ -171,7 +171,7 @@ export default function App() {
   const handleSelectRoute = useCallback(
     (route: RouteDefinition) => {
       setSelectedRoute(route);
-      engineRef.current?.selectRoute(route, saveDataRef.current.records[route.id]);
+      // Defer all engine work until the Start button is pressed.
     },
     [],
   );

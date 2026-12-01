@@ -22,3 +22,9 @@ test('Tesco POI matches unique host polygon and shopfront',()=>{
  const p=planFacade(b,c.roads,10,5,c.buildings);
  assert.equal(p?.family,'retail_shopfront');assert.equal(p?.sign?.name,'Tesco Express');assert.ok(p!.front.length<=8);
 });
+
+test('multiscale terrain index preserves overlapping coarse and detailed triangles',()=>{
+ const v=[[0,0,0],[128,128,0],[0,128,128],[2,30,2],[6,30,2],[2,30,6],[-128,5,-128],[-64,5,-128],[-128,5,-64]];
+ const sample=triangleGround({count:v.length,getX:i=>v[i][0],getY:i=>v[i][1],getZ:i=>v[i][2]},null,8);
+ assert.equal(sample(3,3),30);assert.equal(sample(32,32),64);assert.equal(sample(-100,-100),5);assert.equal(sample(128,128),undefined);
+});

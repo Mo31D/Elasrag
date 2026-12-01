@@ -131,23 +131,36 @@ export function pointInRing(x: number, z: number, ring: Array<[number, number]>)
   return inside;
 }
 
-export function isPointInLake(lake: LakeData | null, x: number, z: number): boolean {
-  if (!lake) return false;
-  let inOuter = false;
-  for (const ring of lake.outerRings) {
-    if (pointInRing(x, z, ring)) {
-      inOuter = true;
-      break;
-    }
+// Cache the exact crossing edges by north/south band, avoiding a full scan of
+// Windermere's shoreline for every terrain vertex, boat or wildlife query.
+type RingEdge=[number,number,number,number];
+const lakeIndex=new WeakMap<LakeData,{outer:((x:number,z:number)=>boolean)[];inner:((x:number,z:number)=>boolean)[]}>();
+function indexRing(ring:Array<[number,number]>){
+ const bands=new Map<number,RingEdge[]>(),step=64;
+ let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+ for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+  const [xi,zi]=ring[i],[xj,zj]=ring[j];
+  minX=Math.min(minX,xi);maxX=Math.max(maxX,xi);minZ=Math.min(minZ,zi);maxZ=Math.max(maxZ,zi);
+  if(zi===zj)continue;
+  const edge:RingEdge=[xi,zi,xj,zj];
+  for(let k=Math.floor(Math.min(zi,zj)/step);k<=Math.floor(Math.max(zi,zj)/step);k++){
+   const list=bands.get(k);if(list)list.push(edge);else bands.set(k,[edge]);
   }
-  if (!inOuter) return false;
-  // Exclude islands such as Belle Isle
-  for (const island of lake.innerRings) {
-    if (pointInRing(x, z, island)) {
-      return false;
-    }
+ }
+ return (x:number,z:number)=>{
+  if(x<minX||x>maxX||z<minZ||z>maxZ)return false;
+  let inside=false;
+  for(const [xi,zi,xj,zj] of bands.get(Math.floor(z/step))??[]){
+   if(zi>z!==zj>z&&x<(xj-xi)*(z-zi)/(zj-zi+1e-9)+xi)inside=!inside;
   }
-  return true;
+  return inside;
+ };
+}
+export function isPointInLake(lake: LakeData | null,x:number,z:number):boolean{
+ if(!lake)return false;
+ let index=lakeIndex.get(lake);
+ if(!index){index={outer:lake.outerRings.map(indexRing),inner:lake.innerRings.map(indexRing)};lakeIndex.set(lake,index);}
+ return index.outer.some(contains=>contains(x,z))&&!index.inner.some(contains=>contains(x,z));
 }
 
 export interface RouteSample {

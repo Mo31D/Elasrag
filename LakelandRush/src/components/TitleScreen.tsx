@@ -107,6 +107,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             return (
               <button
                 key={route.id}
+                data-route-id={route.id}
+                data-route-mode={route.mode}
                 type="button"
                 onClick={() => onSelectRoute(route)}
                 className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${

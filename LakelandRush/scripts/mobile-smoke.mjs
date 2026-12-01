@@ -14,8 +14,12 @@ try{
  page.on('console',msg=>{if(msg.type()==='error'||msg.type()==='warning')diagnostics.push(msg.type()+': '+msg.text());});
  page.on('requestfailed',req=>diagnostics.push('requestfailed: '+req.url()+' '+req.failure()?.errorText));
  page.on('response',res=>{if(res.status()>=400)diagnostics.push('HTTP '+res.status()+' '+res.url());});
+ const startup=Date.now();
  await page.goto('http://127.0.0.1:4173/LakelandRush/',{waitUntil:'domcontentloaded',timeout:60000});
  await page.getByRole('button',{name:'Explore freely',exact:true}).waitFor({timeout:150000});
+ console.log('STARTUP_READY_MS',Date.now()-startup);
+ const raceIds=await page.locator('[data-route-mode="sprint"]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-route-id')));
+ assert.ok(raceIds.length>=8,'all eight mapped race routes present');
  const title=page.getByTestId('title-scroll');
  const layout=await title.evaluate(e=>({h:e.clientHeight,scroll:e.scrollHeight,touch:getComputedStyle(e).touchAction}));
  assert.ok(layout.scroll>layout.h,'title must overflow vertically on small screens');
@@ -82,6 +86,26 @@ try{
  await page.getByTestId('floating-joystick').waitFor({timeout:60000});
  await page.getByRole('button',{name:'Clear waypoint',exact:true}).waitFor();
  await page.screenshot({path:dir+'/arrival.png'});
+ // Run all mapped sprint levels in the same browser session, then repeat one.
+ // This covers route selection, launch, cleanup, and returning from distant towns.
+ await page.getByRole('button',{name:'Pause and settings menu'}).click();
+ await page.getByRole('button',{name:'Main Menu',exact:true}).click();
+ for(const id of [...raceIds,raceIds[0]]){
+   const choice=page.locator('[data-route-id="'+id+'"]');
+   await choice.click();
+   const t=Date.now();
+   await page.getByRole('button',{name:'Start race',exact:true}).click();
+   await page.getByTestId('hud-score').waitFor({timeout:60000});
+   await page.waitForFunction(()=>document.body.dataset.state==='playing');
+   console.log('RACE_READY_MS',id,Date.now()-t);
+   await page.waitForTimeout(650);
+   assert.equal(await page.locator('canvas').first().count(),1);
+   await page.getByRole('button',{name:'Pause Game [P]',exact:true}).click();
+   await page.getByRole('button',{name:'Main Menu',exact:true}).click();
+   await page.getByTestId('title-scroll').waitFor({timeout:30000});
+   assert.deepEqual(errors,[],'no uncaught errors after '+id);
+ }
+ console.log('PASS: all mapped sprint levels and repeated race launch');
  assert.deepEqual(errors,[],'uncaught browser errors');console.log('PASS: title scroll, floating joystick at phone and tablet sizes, pace labels, camera gesture, flight toggle, altitude buttons, landing control, gameplay gesture CSS');
  }catch(error){
   if(page){

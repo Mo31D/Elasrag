@@ -29,10 +29,11 @@ export class RegionManager {
 
   public async initialize(): Promise<void> {
     const base = `${import.meta.env.BASE_URL}regions/${this.regionId}`;
-    const [manifestRes, terrainRes, lakeRes] = await Promise.all([
+    const [manifestRes, terrainRes, lakeRes,surveyRes] = await Promise.all([
       fetch(`${base}/manifest.json`),
       fetch(`${base}/terrain.json`),
       fetch(`${base}/lake.json`),
+      this.regionId==='windermere'?fetch(`${base}/ambleside-terrain.json`).catch(()=>null):Promise.resolve(null),
     ]);
 
     if (!manifestRes.ok || !terrainRes.ok || !lakeRes.ok) {
@@ -43,8 +44,7 @@ export class RegionManager {
     this.terrain = (await terrainRes.json()) as TerrainGridData;
     this.lake = (await lakeRes.json()) as LakeData;
     if (this.regionId === 'windermere' && !this.terrain.detail) {
-      const surveyRes = await fetch(`${base}/ambleside-terrain.json`);
-      if (surveyRes.ok) {
+      if (surveyRes?.ok) {
         const survey = await surveyRes.json();
         if (survey.schemaVersion !== 1 || survey.lakeDatumM !== this.terrain.lakeDatumM) {
           throw new Error('Incompatible Ambleside terrain survey');

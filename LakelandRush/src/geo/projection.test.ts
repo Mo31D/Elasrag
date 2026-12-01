@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   compileRoutePolyline,
   isPointInLake,
+  pointInRing,
   latLonToWorld,
   sampleCompiledRoute,
   sampleTerrainHeight,
@@ -105,4 +106,12 @@ test('compileRoutePolyline and sampleCompiledRoute compute tangent and right vec
   assert.equal(s2.z, -100);
   assert.equal(s2.tx, 1);
   assert.equal(s2.tz, 0);
+});
+
+test('indexed lake queries match original crossing logic on boundaries and large rings',()=>{
+ const ring:Array<[number,number]>=Array.from({length:360},(_,i)=>[Math.cos(i*Math.PI/180)*420,Math.sin(i*Math.PI/180)*820]);
+ const hole:Array<[number,number]>=[[-25,-80],[25,-80],[25,80],[-25,80]];
+ const lake:LakeData={outerRings:[ring],innerRings:[hole],waterways:[]};
+ for(let x=-450;x<=450;x+=17)for(let z=-850;z<=850;z+=19)assert.equal(isPointInLake(lake,x,z),pointInRing(x,z,ring)&&!pointInRing(x,z,hole));
+ for(const [x,z] of [...ring,...hole])assert.equal(isPointInLake(lake,x,z),pointInRing(x,z,ring)&&!pointInRing(x,z,hole));
 });
