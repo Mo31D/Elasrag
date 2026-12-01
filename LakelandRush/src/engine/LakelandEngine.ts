@@ -1589,14 +1589,14 @@ export class LakelandEngine {
 
   private cancelFrame(){
     cancelAnimationFrame(this.frameId);clearTimeout(this.frameId);this.frameId=0;
-    if(this.frameSync&&this.renderer&&!this.renderer.getContext().isContextLost())this.renderer.getContext().deleteSync(this.frameSync);
+    if(this.frameSync&&this.renderer&&!this.renderer.getContext().isContextLost())(this.renderer.getContext() as WebGL2RenderingContext).deleteSync(this.frameSync);
     this.frameSync=null;
   }
   private scheduleNextFrame(): void {
     if(this.disposed||this.contextLost||document.hidden||this.frameId)return;
     const frame=()=>{this.frameId=0;this.tick();};
     if(!this.isSoftwareGl){this.frameId=requestAnimationFrame(frame);return;}
-    const gl=this.renderer.getContext();
+    const gl=this.renderer.getContext() as WebGL2RenderingContext;
     if(gl.isContextLost())return;
     this.frameSync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();
     const poll=()=>{
