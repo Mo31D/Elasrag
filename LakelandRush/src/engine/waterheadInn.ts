@@ -11,8 +11,8 @@ export function buildWaterheadInn(b:BuildingFeature,ground:Ground,stoneSource:TH
  const group=new THREE.Group();group.name='The Waterhead Inn - Lake Road and lakeside photo frontages';
  const materials:THREE.Material[]=[],geos:THREE.BufferGeometry[]=[],textures:THREE.Texture[]=[],colliders:SolidCollider[]=[];
  const m=(color:number,roughness=.85)=>{const a=new THREE.MeshStandardMaterial({color,roughness});materials.push(a);return a;};
- const stone=stoneSource.clone();stone.color.set(0x696863);materials.push(stone);
- const cream=m(0xdeddd2),trim=m(0xe6e5dc),sill=m(0x88867b),glass=m(0x34454b,.25),iron=m(0x343a3b,.6),whiteRail=m(0xe4e4d9,.65),door=m(0x535d55),black=m(0x242a2b),leaf=m(0x53633b),pot=m(0x6e5847);
+ const stone=stoneSource.clone();stone.color.set(0xb5b2aa);materials.push(stone);
+ const cream=m(0xe9e7df),trim=m(0xf0eee7),sill=m(0x88867b),glass=m(0x34454b,.25),iron=m(0x343a3b,.6),whiteRail=m(0xe4e4d9,.65),door=m(0x535d55),black=m(0x242a2b),leaf=m(0x53633b),pot=m(0x6e5847);
  const grades=buildingGrades(b,ground),base=grades.high,low=3.65,eaves=6.55;
  const lakeEdge=streetEdge(b,INN_LAKE_FRONT),gardenEdge=streetEdge(b,8);
  const lakeBase=innFrontLevel(lakeEdge,ground,INN_ENTRANCE_U),gardenBase=innFrontLevel(gardenEdge,ground);
@@ -122,7 +122,7 @@ export function buildWaterheadInn(b:BuildingFeature,ground:Ground,stoneSource:TH
  };
  const conservatory=(root:THREE.Group,x:number,w:number,d:number,e:ReturnType<typeof streetEdge>,entrance?:number)=>{
   const h=2.88;
-  box(w,.18,d,x,.09,d/2,sill,root);
+  box(w,.08,d,x,.04,d/2,sill,root);
   const left=x-w/2,right=x+w/2,doorHalf=.79;
   if(entrance===undefined)box(w,h-.28,.12,x,h/2,d-.04,glass,root);
   else{
@@ -150,7 +150,7 @@ export function buildWaterheadInn(b:BuildingFeature,ground:Ground,stoneSource:TH
   const pt=(u:number,z:number):Point=>[e.x+u*Math.cos(e.yaw)+z*Math.sin(e.yaw),e.z-u*Math.sin(e.yaw)+z*Math.cos(e.yaw)];
   colliders.push(wallCollider(pt(x-w/2,d/2),pt(x+w/2,d/2),d,root.position.y+h+.24,root.position.y+h+.24));
  };
- const terraceMat=m(0xa6a49a,.94),jointMat=m(0x77766e,.98),gardenMat=m(0x667b42,.98);
+ const terraceMat=m(0xa6a49a,.94),jointMat=m(0x77766e,.98),gardenMat=m(0x667b42,.98),wood=m(0x936747,.85),flower=m(0xb95b73,.9);
  const terrace=(root:THREE.Group,e:ReturnType<typeof streetEdge>,depth:number,entry?:number)=>{
   const half=e.length/2-.22,level=root.position.y;
   const height=(u:number,d:number)=>innTerraceHeight(e,level,ground,u,d);
@@ -190,16 +190,25 @@ export function buildWaterheadInn(b:BuildingFeature,ground:Ground,stoneSource:TH
   }
   return height;
  };
+ const plantedBorder=(root:THREE.Group,e:ReturnType<typeof streetEdge>,depth:number,entry?:number)=>{
+  const half=e.length/2-.55,level=root.position.y;
+  for(let u=-half+.55;u<half;u+=.82){
+   if(entry!==undefined&&Math.abs(u-entry)<2.0)continue;
+   const d=depth+.30,[x,z]=innLocalPoint(e,u,d),y=Math.max(.45,ground(x,z))-level;
+   const a=add(new THREE.IcosahedronGeometry(.48,1),leaf,root);a.position.set(u,y+.40,d);a.scale.set(1.06,.73,.83);
+   if(Math.round((u+half)/.82)%2===0){const f=add(new THREE.IcosahedronGeometry(.12,0),flower,root);f.position.set(u+.12,y+.72,d+.09);}
+  }
+ };
  const patio=(root:THREE.Group,x:number,z:number,level:number)=>{
   const y=level-root.position.y+.015;
-  rod(v(x,y,z),v(x,y+1.04,z),.045,iron,root);
-  const table=add(new THREE.CylinderGeometry(.46,.46,.07,12),pot,root);table.position.set(x,y+.75,z);
+  rod(v(x,y,z),v(x,y+.72,z),.045,iron,root);
+  const table=add(new THREE.CylinderGeometry(.54,.54,.07,12),wood,root);table.position.set(x,y+.75,z);
   rod(v(x,y+.79,z),v(x,y+2.35,z),.025,iron,root);
   const umbrella=add(new THREE.ConeGeometry(1.06,.31,10),black,root);umbrella.position.set(x,y+2.18,z);
   for(const side of [-1,1]){
-   box(.42,.08,.44,x+side*.74,y+.44,z,pot,root);
+   box(.42,.08,.44,x+side*.74,y+.44,z,wood,root);
    for(const dx of [-.15,.15])for(const dz of [-.15,.15])box(.045,.42,.045,x+side*.74+dx,y+.21,z+dz,iron,root);
-   box(.08,.45,.44,x+side*.93,y+.69,z,pot,root);
+   box(.08,.45,.44,x+side*.93,y+.69,z,wood,root);
   }
  };
  const localGable=(root:THREE.Group,x:number,w:number,rise:number,d:number)=>{
@@ -220,6 +229,7 @@ export function buildWaterheadInn(b:BuildingFeature,ground:Ground,stoneSource:TH
   veranda(root,-7.95,6.0);
   conservatory(root,6.60,8.0,1.58,e,INN_ENTRANCE_U);
   const floor=terrace(root,e,INN_TERRACE_DEPTH,INN_ENTRANCE_U);
+  plantedBorder(root,e,INN_TERRACE_DEPTH,INN_ENTRANCE_U);
   sign(root,2.20,3.60,.27,3.85,.62);
   for(const [x,z] of [[-9.1,2.8],[-5.6,2.8],[-1.0,2.85],[7.0,2.95],[10.1,2.95]])patio(root,x,z,floor(x,z));
   // Stone chimney stacks on the lake wing, not freestanding in the road.
@@ -250,6 +260,7 @@ export function buildWaterheadInn(b:BuildingFeature,ground:Ground,stoneSource:TH
   bay(root,-L*.26,3.30,.67,.40,6.3,true);
   bay(root,L*.30,3.28,.73,.45,3.07,false);
   const floor=terrace(root,e,3.35);
+  plantedBorder(root,e,3.35);
   for(const [x,z] of [[-5,2.05],[.2,2.1],[5.4,2.1]])patio(root,x,z,floor(x,z));
  }
  // Smaller end/return elevations need windows too, without inventing large extensions.
@@ -297,7 +308,7 @@ export function buildWaterheadInn(b:BuildingFeature,ground:Ground,stoneSource:TH
  const roofGeo=new THREE.BufferGeometry();roofGeo.setAttribute('position',new THREE.Float32BufferAttribute(roofPositions,3));roofGeo.setAttribute('uv',new THREE.Float32BufferAttribute(roofUV,2));roofGeo.computeVertexNormals();add(roofGeo,slate);
  const fill:number[]=[],fillUV:number[]=[];for(let i=0;i<main.length;i++){const a=main[i],b=main[(i+1)%main.length],points:Point[]=[a];if((a[0]-ridge)*(b[0]-ridge)<0){const t=(ridge-a[0])/(b[0]-a[0]);points.push([ridge,a[1]+t*(b[1]-a[1])]);}points.push(b);for(let j=1;j<points.length;j++){const [x,z]=points[j-1],[xx,zz]=points[j];const A=[x,datum(x,z)+eaves,z],B=[xx,datum(xx,zz)+eaves,zz],C=[xx,roofY(xx,zz),zz],D=[x,roofY(x,z),z];fill.push(...A,...B,...C,...A,...C,...D);fillUV.push(0,0,1,0,1,1,0,0,1,1,0,1);}}
  const fillGeo=new THREE.BufferGeometry();fillGeo.setAttribute('position',new THREE.Float32BufferAttribute(fill,3));fillGeo.setAttribute('uv',new THREE.Float32BufferAttribute(fillUV,2));fillGeo.computeVertexNormals();const roofStone=stone.clone();roofStone.side=THREE.DoubleSide;materials.push(roofStone);add(fillGeo,roofStone);
- for(const [x,z,h] of [[114,-326,2.7],[114,-339,2.2],[115,-348,2.3],[128,-374,2.5],[134,-399,2.1]]){const y=base+(z>-354?eaves+1.15:low+.9);box(.95,h,1.04,x,y+h/2-.35,z,stone);box(1.14,.16,1.20,x,y+h-.30,z,sill);for(const dx of [-.27,.27])box(.24,.40,.25,x+dx,y+h-.10,z,pot);}
+ for(const [x,z,h] of [[114,-326,2.7],[114,-339,2.2],[115,-348,2.3],[128,-374,2.5],[134,-399,2.1]]){const y=datum(x,z)+(z>-354?eaves+1.15:low+.9);box(.95,h,1.04,x,y+h/2-.35,z,stone);box(1.14,.16,1.20,x,y+h-.30,z,sill);for(const dx of [-.27,.27])box(.24,.40,.25,x+dx,y+h-.10,z,pot);}
  // Group the many rigid parts by material to keep mobile draw calls low.
  const surfaces=walkGeos.map(g=>triangleGround(g.getAttribute('position'),g.index,4));
  group.updateMatrixWorld(true);const bins=new Map<THREE.Material,THREE.BufferGeometry[]>();

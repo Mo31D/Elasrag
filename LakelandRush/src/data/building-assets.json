@@ -175,14 +175,14 @@
     "name": "Hill’s filling station canopy",
     "assetUrl": "regions/windermere/assets/hills-canopy.glb",
     "positionSource": "OSM site way 658735201 and canopy footprint 658735202",
-    "orientationSource": "Canopy footprint",
+    "orientationSource": "OSM main road way 4587515 and filling-station site 658735201; west-facing front",
     "groundElevationM": null,
     "roofCrestAboveLocalBaseM": 4.38,
     "heightSource": "Approximation",
     "floorCount": 1,
     "roofForm": "Flat canopy",
     "wallMaterial": "Painted metal",
-    "facade": "Canopy shape follows the mapped roof. Pumps, fascia and supports are approximate.",
+    "facade": "Legacy GLB superseded at runtime by a road-aligned BP canopy, pump islands, shop and roadside sign.",
     "frontage": null,
     "referenceIds": [
       "osm-658735202"
@@ -191,6 +191,6 @@
     "lod": [
       "hills-canopy.glb"
     ],
-    "collision": "Open walkable canopy; pumps are visual only"
+    "collision": "Runtime pump, support, shop and sign collision; open forecourt. Legacy GLB retained only for source history."
   }
 ]

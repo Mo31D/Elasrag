@@ -41,6 +41,8 @@ import {isWaterheadShoreWall,shoreWallSection} from '../geo/waterheadShoreWall';
 import {lakeRoadWallRuns,WALL_HEIGHT,WALL_WIDTH,waterheadCarParkPavement,waterheadCarParkKerb} from '../geo/lakeRoadWalls';
 import { WATERHEAD_COFFEE_ID } from '../geo/coffeeShopPlan';
 import { buildSiteDetails } from './siteDetails';
+import {buildHillsStation} from './hillsStation';
+import {HILLS_CANOPY_ID} from '../geo/hillsStationPlan';
 import { buildRomanFort } from './romanFort';
 import { ROMAN_FORT_CHUNK } from '../geo/romanFort';
 import amblesideSurfaces from '../data/ambleside-surfaces.json';
@@ -767,6 +769,7 @@ export function buildChunkGroup(
     const apartments=chunk.key==='0_-1'&&b.id===APARTMENTS_ID;
     const hayes=chunk.key===HAYES_CHUNK&&(b.id===HAYES_ID||HAYES_FRONTAGES.includes(b.id));
     const inn=chunk.key==='0_-1'&&b.id===WATERHEAD_INN_ID;
+    if(chunk.key==='0_-3'&&b.id===HILLS_CANOPY_ID){const station=buildHillsStation(surfaceGround);group.add(station.group);customBuildings.push(station);customIds.add(b.id);colliders.push(...station.colliders);continue;}
     const asset = street||library||apartments||hayes||inn?undefined:buildingAssets.get(b.id);
     const visualBuilding=street?referenceStreetBuilding(b):apartments?{...b,h:Math.max(b.h,10.0),levels:3}:b;
     const built = buildLakelandBuildingGeometries(visualBuilding, terrain, asset ? ()=>sampleTerrainHeight(terrain,b.cx,b.cz) : surfaceGround);
