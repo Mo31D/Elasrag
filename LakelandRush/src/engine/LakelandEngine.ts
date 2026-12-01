@@ -207,13 +207,15 @@ export class LakelandEngine {
 
   private isSoftwareGl = false;
   private readonly mobileDevice = navigator.maxTouchPoints > 0 && (matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent));
+  private readonly safeGraphics=new URLSearchParams(window.location.search).get('safe')==='1';
+  private environmentTarget:THREE.WebGLRenderTarget|null=null;
   private autoPixelRatio=1;
   private qualityTime=0;
   private qualityFrames=0;
   private lastStreamingCheck=-Infinity;
   private lastDecorUpdate=-Infinity;
   private streamCenter: [number,number]=[0,0];
-  private chunkRadius(){return this.settings.graphics==='low'||(this.settings.graphics==='auto'&&this.mobileDevice)?1:2;}
+  private chunkRadius(){return this.safeGraphics||this.mobileDevice||this.settings.graphics==='low'?1:2;}
   private disposed = false;
   private resizeObserver: ResizeObserver | null = null;
   private frameId = 0;
@@ -325,35 +327,28 @@ export class LakelandEngine {
 
   public async init(): Promise<void> {
     try {
-      this.isSoftwareGl = (() => {
-        try {
-          const gl = document.createElement('canvas').getContext('webgl2');
-          if (!gl) return true;
-          const ext = gl.getExtension('WEBGL_debug_renderer_info');
-          const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-          const gpu = String(gl.getParameter(param));
-          gl.getExtension('WEBGL_lose_context')?.loseContext();
-          return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-        } catch {
-          return true;
-        }
-      })();
-
       const width = Math.max(1, this.container.clientWidth || window.innerWidth);
       const height = Math.max(1, this.container.clientHeight || window.innerHeight);
 
       this.renderer = new THREE.WebGLRenderer({
-        antialias: !this.isSoftwareGl && (!this.mobileDevice || this.settings.graphics==='high' || this.settings.graphics==='ultra'),
-        powerPreference: 'high-performance',
+        antialias: !this.mobileDevice&&!this.safeGraphics,
+        powerPreference: this.mobileDevice||this.safeGraphics?'default':'high-performance',
+        stencil:false,
+        preserveDrawingBuffer:false,
       });
+      // Inspect the actual renderer, not a second temporary WebGL context.
+      const gl=this.renderer.getContext();
+      const ext=gl.getExtension('WEBGL_debug_renderer_info');
+      this.isSoftwareGl=/SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(String(gl.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER)));
+      this.renderer.domElement.dataset.testid='world-renderer';
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.1;
-      this.renderer.setSize(width, height);
       this.renderer.domElement.style.display = 'block';
       this.renderer.domElement.style.width = '100%';
       this.renderer.domElement.style.height = '100%';
       this.applyGraphicsPreset();
+      this.renderer.setSize(width,height,false);
 
       this.container.appendChild(this.renderer.domElement);
       this.renderer.domElement.addEventListener('webglcontextlost',this.onContextLost);
@@ -368,9 +363,13 @@ export class LakelandEngine {
       this.camera = new THREE.PerspectiveCamera(64, width / height, 0.4, 2400);
 
       // Studio / Sky PBR Reflection Environment
-      const pmrem = new THREE.PMREMGenerator(this.renderer);
-      this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-      pmrem.dispose();
+      // Avoid synchronous reflection-cubemap rendering on memory-constrained devices.
+      if(!this.mobileDevice&&!this.safeGraphics&&!this.isSoftwareGl){
+        const pmrem=new THREE.PMREMGenerator(this.renderer),room=new RoomEnvironment();
+        this.environmentTarget=pmrem.fromScene(room,.04);
+        this.scene.environment=this.environmentTarget.texture;
+        room.dispose();pmrem.dispose();
+      }
 
       // Balanced Warm Sun + Cool Sky Hemisphere Fill
       this.hemiLight = new THREE.HemisphereLight(0xcbe4f9, 0x3b4932, 0.95);
@@ -392,7 +391,7 @@ export class LakelandEngine {
       this.scene.add(this.sunLight);
       this.scene.add(this.sunLight.target);
 
-      const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+      const maxAniso = Math.min(this.renderer.capabilities.getMaxAnisotropy(),this.mobileDevice||this.safeGraphics?2:8);
       this.textures = createProceduralTextureSet(maxAniso);
       const [surfaceResult, regionResult] = await Promise.allSettled([
         loadBuildingSurfaces(maxAniso),
@@ -403,7 +402,7 @@ export class LakelandEngine {
         surfaces?.dispose();
         throw regionResult.reason;
       }
-      if (this.disposed) {
+      if (this.disposed||this.contextLost) {
         surfaces?.dispose();
         return;
       }
@@ -414,6 +413,7 @@ export class LakelandEngine {
         this.region.terrain,
         this.region.lake,
         this.materials,
+        this.safeGraphics?2:this.mobileDevice?1:0,
       );
       this.terrainMesh = terrainMesh;
       this.terrainSurface=surfaceAt;
@@ -474,7 +474,7 @@ export class LakelandEngine {
         if (result.status === 'fulfilled') this.buildingAssets.set(result.value.id, result.value.scene);
         else console.warn('Waterhead asset could not load', result.reason);
       }
-      if (this.disposed) {
+      if (this.disposed||this.contextLost) {
         this.disposeBuildingAssets();
         return;
       }
@@ -482,7 +482,7 @@ export class LakelandEngine {
       // Stage initial Waterhead & Ambleside chunks before first paint
       this.prepareRoute(this.activeRoute, this.prevRecord);
       await this.updateChunkStreaming(this.playerX, this.playerZ, true);
-      if(this.disposed)return;
+      if(this.disposed||this.contextLost)return;
       const unobstructed=(x:number,z:number)=>{
         if(this.deckHeightAt(x,z)>-Infinity)return false;
         for(const chunk of this.loadedChunks.values())for(const c of chunk.colliders)if(x>=c.minX-.35&&x<=c.maxX+.35&&z>=c.minZ-.35&&z<=c.maxZ+.35&&pointInRing(x,z,c.outline))return false;
@@ -736,20 +736,24 @@ export class LakelandEngine {
     if (!this.renderer) return;
     this.qualityTime=0;this.qualityFrames=0;
     const preset=this.settings.graphics,dpr=window.devicePixelRatio||1;
-    this.autoPixelRatio=Math.min(dpr,this.mobileDevice?.8:1.5);
-    const ratio=this.isSoftwareGl?1:preset==='auto'?this.autoPixelRatio:preset==='low'?Math.min(dpr,.85):preset==='medium'?Math.min(dpr,1.25):Math.min(dpr,2);
-    this.renderer.setPixelRatio(ratio);
-    this.renderer.shadowMap.enabled=!this.isSoftwareGl&&preset!=='low'&&!(preset==='auto'&&this.mobileDevice);
+    const limited=this.mobileDevice||this.safeGraphics;
+    this.autoPixelRatio=Math.min(dpr,limited?(this.safeGraphics?.6:.75):1.5);
+    const requested=preset==='auto'?this.autoPixelRatio:preset==='low'?Math.min(dpr,.75):preset==='medium'?Math.min(dpr,1.25):Math.min(dpr,2);
+    const pixels=Math.max(1,(this.container.clientWidth||window.innerWidth)*(this.container.clientHeight||window.innerHeight));
+    const cap=limited?Math.min(this.safeGraphics?.65:.9,Math.sqrt((this.safeGraphics?350000:650000)/pixels)):2;
+    this.renderer.setPixelRatio(this.isSoftwareGl?Math.min(1,cap):Math.min(requested,cap));
+    this.renderer.shadowMap.enabled=!limited&&!this.isSoftwareGl&&preset!=='low';
     this.lastStreamingCheck=-Infinity;
   }
 
   private adaptGraphics(rawDt:number){
-    if(this.isSoftwareGl||!this.mobileDevice||this.settings.graphics!=='auto'||this.gameState!=='playing'||document.hidden||rawDt>.5){this.qualityTime=0;this.qualityFrames=0;return;}
+    if(this.isSoftwareGl||this.safeGraphics||!this.mobileDevice||this.settings.graphics!=='auto'||this.gameState!=='playing'||document.hidden||rawDt>.5){this.qualityTime=0;this.qualityFrames=0;return;}
     this.qualityTime+=rawDt;this.qualityFrames++;
     if(this.qualityTime<3)return;
     const fps=this.qualityFrames/this.qualityTime;this.qualityTime=0;this.qualityFrames=0;
-    const cap=Math.min(window.devicePixelRatio||1,.95);
-    const next=Math.max(.7,Math.min(cap,this.autoPixelRatio+(fps<34?-.1:fps>55?.05:0)));
+    const pixels=Math.max(1,(this.container.clientWidth||window.innerWidth)*(this.container.clientHeight||window.innerHeight));
+    const cap=Math.min(window.devicePixelRatio||1,.9,Math.sqrt(650000/pixels));
+    const next=Math.min(cap,Math.max(.55,this.autoPixelRatio+(fps<34?-.1:fps>55?.05:0)));
     if(Math.abs(next-this.autoPixelRatio)>.025){this.autoPixelRatio=next;this.renderer.setPixelRatio(next);}
   }
 
@@ -762,7 +766,8 @@ export class LakelandEngine {
   }
 
   public async startRun(route: RouteDefinition, prevRecord?: RouteRecord): Promise<void> {
-    if(this.routeLoading||this.disposed||this.contextLost)return;
+    if(this.contextLost||this.disposed)throw Error('Graphics context unavailable');
+    if(this.routeLoading)return;
     this.routeLoading=true;
     try{
     this.sound.unlock();
@@ -774,7 +779,7 @@ export class LakelandEngine {
     this.skyDropTimer = route.mode === 'sprint' ? .85 : 0;
     this.keysHeld.clear();
     await this.updateChunkStreaming(this.playerX, this.playerZ, true);
-    if(this.disposed||this.contextLost)return;
+    if(this.disposed||this.contextLost)throw Error('Graphics context unavailable');
     this.playerY=Math.max(.5,this.walkSurface(this.playerX,this.playerZ),this.deckHeightAt(this.playerX,this.playerZ));
     this.runner.root.position.set(this.playerX,this.playerY,this.playerZ);
     this.gameState='playing';
@@ -1470,7 +1475,7 @@ export class LakelandEngine {
         const task = this.region
           .ensureChunk(kx, kz)
           .then((chunkData) => {
-            if (this.disposed||Math.abs(kx-this.streamCenter[0])>this.chunkRadius()+(this.mobileDevice?0:1)||Math.abs(kz-this.streamCenter[1])>this.chunkRadius()+(this.mobileDevice?0:1)) return;
+            if (this.disposed||this.contextLost||Math.abs(kx-this.streamCenter[0])>this.chunkRadius()+(this.mobileDevice?0:1)||Math.abs(kz-this.streamCenter[1])>this.chunkRadius()+(this.mobileDevice?0:1)) return;
             const built = buildChunkGroup(
               chunkData,
               this.region.terrain,
@@ -1478,6 +1483,7 @@ export class LakelandEngine {
               this.materials,
               this.buildingAssets,
               this.terrainSurface,
+              this.safeGraphics?2:this.mobileDevice?1:0,
             );
             this.loadedChunks.set(key, built);
             this.scene.add(built.group);
@@ -1506,7 +1512,7 @@ export class LakelandEngine {
   }
 
   private scheduleNextFrame(): void {
-    if (this.disposed) return;
+    if (this.disposed||this.contextLost) return;
     if (this.isSoftwareGl) {
       this.afterDraw(() => this.tick());
     } else {
@@ -1536,7 +1542,7 @@ export class LakelandEngine {
     const now = performance.now();
     const rawDt = Math.max(0.001, (now - this.lastTimestamp) / 1000);
     this.lastTimestamp = now;
-    if(this.routeLoading){this.scheduleNextFrame();return;}
+    if(this.routeLoading||document.hidden){this.scheduleNextFrame();return;}
     const maxStep = this.isSoftwareGl ? 0.18 : 0.05;
     const dt = Math.min(rawDt, maxStep);
 
@@ -2304,7 +2310,7 @@ export class LakelandEngine {
   private onContextLost=(event:Event)=>{
     event.preventDefault();this.contextLost=true;cancelAnimationFrame(this.frameId);clearTimeout(this.frameId);
     this.sound.setGameplayState(false,0,false);
-    this.callbacks.onError('Graphics memory was interrupted. Reload the page to restart the 3D engine.');
+    this.callbacks.onError('The browser interrupted the 3D graphics context. Restart in compatibility mode to reduce graphics load.');
   };
 
   private onResize = () => {
@@ -2313,7 +2319,11 @@ export class LakelandEngine {
     const height = Math.max(1, this.container.clientHeight || window.innerHeight);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(width, height);
+    if(this.mobileDevice||this.safeGraphics){
+      const pixels=width*height,cap=Math.min(this.safeGraphics?.65:.9,Math.sqrt((this.safeGraphics?350000:650000)/pixels));
+      if(this.renderer.getPixelRatio()>cap)this.renderer.setPixelRatio(cap);
+    }
+    this.renderer.setSize(width,height,false);
   };
 
   private bindEvents(): void {
@@ -2381,6 +2391,7 @@ export class LakelandEngine {
     this.endParasailing(false);this.pedestrians?.dispose();this.busService?.dispose();this.waterheadLife?.dispose();this.waterRipples?.dispose();disposeBoats(this.rowBoats);this.shop?.dispose();
     this.textures?.dispose();
     this.sound.dispose();
+    this.environmentTarget?.dispose();this.environmentTarget=null;
     this.renderer?.dispose();
     if (this.renderer?.domElement?.parentElement === this.container) {
       this.container.removeChild(this.renderer.domElement);

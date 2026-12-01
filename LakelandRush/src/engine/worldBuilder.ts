@@ -295,18 +295,18 @@ function insertDetail(coarse: number[], fine: number[]): number[] {
   ];
 }
 
-function terrainGeometry(terrain: TerrainGridData | null, stream:ReturnType<typeof stockGhyllProfile>): THREE.BufferGeometry {
-  const coarseX = coordinateAxis(terrain?.minX ?? -3500, terrain?.maxX ?? 5000, 150);
-  const coarseZ = coordinateAxis(terrain?.minZ ?? -3000, terrain?.maxZ ?? 17500, 260);
+function terrainGeometry(terrain: TerrainGridData | null, stream:ReturnType<typeof stockGhyllProfile>,quality=0): THREE.BufferGeometry {
+  const coarseX = coordinateAxis(terrain?.minX ?? -3500, terrain?.maxX ?? 5000, quality?100:150);
+  const coarseZ = coordinateAxis(terrain?.minZ ?? -3000, terrain?.maxZ ?? 17500, quality?180:260);
   const detail = terrain?.detail;
   const wide=terrain?.wideDetail;
-  const wideX=wide?insertDetail(coarseX,coordinateAxis(wide.minX,wide.maxX,wide.cols-1)):coarseX;
-  const wideZ=wide?insertDetail(coarseZ,coordinateAxis(wide.minZ,wide.maxZ,wide.rows-1)):coarseZ;
+  const wideX=wide?insertDetail(coarseX,coordinateAxis(wide.minX,wide.maxX,Math.ceil((wide.cols-1)/(quality?2:1)))):coarseX;
+  const wideZ=wide?insertDetail(coarseZ,coordinateAxis(wide.minZ,wide.maxZ,Math.ceil((wide.rows-1)/(quality?2:1)))):coarseZ;
   const fineX = detail
-    ? insertDetail(wideX, coordinateAxis(detail.minX, detail.maxX, detail.cols - 1))
+    ? insertDetail(wideX, coordinateAxis(detail.minX, detail.maxX, Math.ceil((detail.cols - 1)/(quality===2?2:1))))
     : wideX;
   const originalRows = detail
-    ? insertDetail(wideZ, coordinateAxis(detail.minZ, detail.maxZ, detail.rows - 1))
+    ? insertDetail(wideZ, coordinateAxis(detail.minZ, detail.maxZ, Math.ceil((detail.rows - 1)/(quality===2?2:1))))
     : wideZ;
   // Keep 4 m DTM rows across the town; refine only the short reach beside Bridge House.
   // The earlier whole-reach 1 m row insertion multiplied the entire terrain width.
@@ -364,9 +364,10 @@ export function buildTerrainAndWaterMeshes(
   terrain: TerrainGridData | null,
   lake: LakeData | null,
   materials: WorldMaterials,
+  quality=0,
 ): { terrainMesh: THREE.Group; waterMesh: THREE.Mesh; surfaceAt:Ground } {
   const stream=stockGhyllProfile(lake,terrain);
-  const geo = terrainGeometry(terrain,stream);
+  const geo = terrainGeometry(terrain,stream,quality);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const cShore = new THREE.Color(0xb9ae93);
@@ -722,6 +723,7 @@ export function buildChunkGroup(
   materials: WorldMaterials,
   buildingAssets: ReadonlyMap<number, THREE.Object3D>,
   surfaceGround:Ground=(x,z)=>sampleTerrainHeight(terrain,x,z),
+  quality=0,
 ): BuiltChunkResult {
   const group = new THREE.Group();
   const isWaterhead = chunk.key === '0_-1' && Boolean(terrain?.detail);
@@ -1134,7 +1136,7 @@ export function buildChunkGroup(
     if(maxX<=minX||maxZ<=minZ)continue;
     const count=Math.min(32,Math.max(4,Math.floor((maxX-minX)*(maxZ-minZ)/240)));
     let accepted=0;
-    for(let i=0;i<count*4&&accepted<count&&conifers.length+broadleafs.length<64;i++){
+    for(let i=0;i<count*4&&accepted<count&&conifers.length+broadleafs.length<(quality===2?24:quality?40:64);i++){
       const tx=minX+rand()*(maxX-minX),tz=minZ+rand()*(maxZ-minZ);
       if(!pointInRing(tx,tz,wl.pts)||isPointInLake(lake,tx,tz)||isBlockedForTree(tx,tz))continue;
       if(conifers.some(p=>Math.hypot(p.x-tx,p.z-tz)<3.2)||broadleafs.some(p=>Math.hypot(p.x-tx,p.z-tz)<3.2))continue;
@@ -1146,7 +1148,7 @@ export function buildChunkGroup(
   // Scatter additional fellside copses away from roads & buildings
   const chunkMinX = chunk.cx * 500;
   const chunkMinZ = chunk.cz * 500;
-  const extraNeeded = Math.max(0, 26 - conifers.length - broadleafs.length);
+  const extraNeeded = Math.max(0, (quality===2?12:quality?18:26) - conifers.length - broadleafs.length);
   for (let i = 0; i < extraNeeded * 2 && conifers.length + broadleafs.length < 28; i++) {
     const tx = chunkMinX + 25 + rand() * 450;
     const tz = chunkMinZ + 25 + rand() * 450;
@@ -1198,11 +1200,11 @@ export function buildChunkGroup(
   if (broadleafs.length > 0) {
     const trunkGeo = new THREE.CylinderGeometry(0.18, 0.3, 2.2, 6);
     trunkGeo.translate(0, 1.1, 0);
-    const b1 = new THREE.IcosahedronGeometry(1.45, 2);
+    const b1 = new THREE.IcosahedronGeometry(1.45, quality?1:2);
     b1.scale(1.14,1.08,.88);b1.translate(0, 3.3, 0);
-    const b2 = new THREE.IcosahedronGeometry(1.05, 2);
+    const b2 = new THREE.IcosahedronGeometry(1.05, quality?1:2);
     b2.scale(1.15,.85,1);b2.translate(.72, 2.9, .42);
-    const b3 = new THREE.IcosahedronGeometry(1.12, 2);
+    const b3 = new THREE.IcosahedronGeometry(1.12, quality?1:2);
     b3.scale(.92,1.15,.94);b3.translate(-.55,3.15,-.32);
     const crownGeo = mergeGeometries([b1, b2,b3], false)!;
     b3.dispose();
@@ -1271,6 +1273,7 @@ export function buildChunkGroup(
     pierDecks,
     grindSegments,
     dispose: () => {
+      group.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose();});
       disposables.forEach((g) => g.dispose());
       waterfront?.dispose();grass.dispose();
       signage.dispose();
