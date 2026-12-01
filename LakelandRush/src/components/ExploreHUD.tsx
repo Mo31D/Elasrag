@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type PointerEvent} from 'react';
-import {Map,Menu,ArrowUp,ArrowDown,RotateCcw,Compass,Bird,ChevronsUp,UserRoundCog,Leaf,UserRound,Ship,ShipWheel,Square,LogOut} from 'lucide-react';
+import {Map,Menu,ArrowUp,ArrowDown,RotateCcw,Compass,Bird,ChevronsUp,UserRoundCog,Leaf,UserRound,Ship,ShipWheel,Square,LogOut,X} from 'lucide-react';
 import type {GameHUDProps} from './GameHUD';
 import {floatingInput,floatingStickOrigin,EXPLORE_PACE_LABEL,type ExplorePace} from '../game/exploreControls';
 import navigation from '../data/ambleside-navigation.json';
@@ -81,7 +81,7 @@ export function ExploreHUD(p:GameHUDProps){
   {!touch&&<div className="absolute bottom-4 left-4 rounded-lg bg-slate-950/60 p-2 text-xs text-white">WASD · drag to look · Shift boost · 1 / 2 / 3 pace · Space jump/up · Q down · F fly · E interact · C switch character</div>}
   <div className="absolute flex flex-col items-end gap-2" style={{right:'max(14px, env(safe-area-inset-right))',bottom:'calc(max(16px, env(safe-area-inset-bottom)) + 4px)'}}>
 
-   {hud.leisureMode==='buying'&&<span className="rounded-lg bg-slate-950/75 px-3 py-2 text-xs text-white">Buying ice cream…</span>}
+   {hud.leisureMode==='buying'&&<div className="flex items-center gap-2"><span className="rounded-lg bg-slate-950/75 px-3 py-2 text-xs text-white">Buying ice cream…</span><button type="button" aria-label="Cancel purchase" className={control+' h-11 w-11'} onClick={()=>p.onLeisureAction('cancel')}><X size={23}/></button></div>}
    {hud.canBuyIce&&<button type="button" className="pointer-events-auto rounded-xl bg-teal-200 px-4 py-3 text-sm font-semibold text-slate-950" onClick={()=>{clear();p.onLeisureAction('buy')}}>Buy ice cream</button>}
    {(hud.canSit||hud.leisureMode==='seated')&&<button type="button" data-testid="seat-action" aria-label={hud.leisureMode==='seated'?'Stand up':'Sit down'} className={control+' h-14 w-14'} onClick={()=>{clear();p.onLeisureAction(hud.leisureMode==='seated'?'stand':'sit')}}><SeatActionIcon standing={hud.leisureMode==='seated'}/></button>}
    {!!hud.iceRemaining&&hud.iceRemaining>0&&<span className="rounded-lg bg-slate-950/70 px-3 py-2 text-xs text-white">Ice cream · {Math.ceil(hud.iceRemaining)}s</span>}
@@ -110,6 +110,6 @@ export function ExploreHUD(p:GameHUDProps){
     {!hud.leisureMode&&!hud.cruiseMode&&!hud.parasailing&&!hud.animal&&touch&&!hud.busMode&&!hud.insideShop&&!hud.flying&&hud.waterMode!=='swimming'&&hud.waterMode!=='rowing'&&<button type="button" aria-label="Jump (tap twice for double jump)" className={control+' h-16 w-16'} onPointerDown={e=>{if(e.button!==0)return;e.preventDefault();p.onTouchJump()}} onClick={e=>{if(e.detail===0)p.onTouchJump()}}><ArrowUp size={26}/></button>}
    </div>
   </div>
-  <div className="absolute bottom-1 left-1/2 -translate-x-1/2 text-[9px] text-white/50">V68</div>
+  <div className="absolute bottom-1 left-1/2 -translate-x-1/2 text-[9px] text-white/50">V69</div>
  </div>;
 }

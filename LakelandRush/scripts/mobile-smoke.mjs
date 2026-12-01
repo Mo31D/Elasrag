@@ -95,10 +95,16 @@ try{
  if(process.env.CRUISE_SMOKE==='1'){
    await page.goto('http://127.0.0.1:4173/LakelandRush/?safe=1&leisure-test=1',{waitUntil:'domcontentloaded'});
    await page.getByRole('button',{name:'Explore freely',exact:true}).click({timeout:150000});
-   await page.getByRole('button',{name:'Buy ice cream',exact:true}).click({timeout:60000});
+   const buy=page.getByRole('button',{name:'Buy ice cream',exact:true});
+   await buy.click({timeout:60000});
+   await page.getByRole('button',{name:'Cancel purchase',exact:true}).click();
+   await buy.waitFor({timeout:15000});
+   await buy.click();
+   const purchaseStart=Date.now();
    await page.getByText('Buying ice cream…',{exact:true}).waitFor();
    await page.getByText('Buying ice cream…',{exact:true}).waitFor({state:'hidden',timeout:90000});
    await page.getByText(/^Ice cream · /).waitFor();
+   console.log('PURCHASE_WALL_MS',Date.now()-purchaseStart);
    await page.getByRole('button',{name:'Walk',exact:true}).click();
    const sit=page.getByRole('button',{name:'Sit down',exact:true});
    if(!(await sit.isVisible())){await page.keyboard.down('KeyD');try{await sit.waitFor({timeout:15000});}finally{await page.keyboard.up('KeyD');}}
@@ -109,9 +115,11 @@ try{
    await page.screenshot({path:dir+'/picnic-seated.png'});
    await page.waitForFunction(()=>{const d=JSON.parse(document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-leisure')||'{}');return d.seated&&d.iceLick>.98&&d.iceContactError<.025;},{},{timeout:30000});
    await page.screenshot({path:dir+'/picnic-lip-contact.png'});
-   await page.getByRole('button',{name:'Stand up',exact:true}).click();
-   await page.waitForFunction(()=>JSON.parse(document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-leisure')||'{}').transition===true);
-   await page.waitForFunction(()=>{const d=JSON.parse(document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-leisure')||'{}');return d.seated===false&&d.bagOnGround===false;});
+   const standStart=Date.now();
+   await page.keyboard.down('KeyW');
+   try{await page.waitForFunction(()=>{const d=JSON.parse(document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-leisure')||'{}');return d.seated===false&&d.bagOnGround===false&&d.transition===false&&d.moveIntent===true;});}finally{await page.keyboard.up('KeyW');}
+   await page.getByRole('button',{name:'Stand up',exact:true}).waitFor({state:'hidden'});
+   console.log('STAND_WALL_MS',Date.now()-standStart);
    console.log('PASS: picnic purchase, ice cream, seat and backpack lifecycle');
  }
  // Dedicated photographic viewpoints ensure the correct custom landmark really loads

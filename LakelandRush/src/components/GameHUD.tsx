@@ -26,7 +26,7 @@ export interface GameHUDProps {
   onTouchJump: () => void;
   onToggleFlight:()=>void;
   onWaterInteract:()=>void;
-  onLeisureAction:(action:'buy'|'sit'|'stand')=>void;
+  onLeisureAction:(action:'buy'|'sit'|'stand'|'cancel')=>void;
   onCruiseAction:(action:'board'|'captain'|'passenger'|'leave'|'stop')=>void;
   onTalkAttendant:()=>void;
   onParasail:()=>void;

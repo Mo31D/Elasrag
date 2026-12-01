@@ -10,18 +10,27 @@ export function picnicFrame(cx:number,cz:number,pts:readonly (readonly number[])
  return {width,ux,uz,at,local,yaw:Math.atan2(-nx,-nz)};
 }
 export const smooth=(v:number)=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
-export const PURCHASE_SECONDS=10;
+// Timings are in active wall-clock seconds, independently of the physics step.
+export const PURCHASE_APPROACH=.40;
+export const PURCHASE_SECONDS=4.10;
+export const PURCHASE_HANDOFF=2.20;
 export function purchasePose(t:number){
- const entry=smooth((t-.65)/1.85),exit=smooth((t-6.2)/2.6);
- return {depth:t<2.5?-1.7+3.3*entry:t<6.2?1.6:1.6-3.3*exit,
- door:smooth(t/.6)*(1-smooth((t-2.65)/.65))+smooth((t-5.65)/.55)*(1-smooth((t-8.9)/1.1)),
- hasIce:t>=5.2,leaving:t>=6.2,turn:smooth((t-5.2)/1),
- service:smooth((t-3.2)/1.4)*(1-smooth((t-5.2)/.55)),done:t>=PURCHASE_SECONDS};
+ const entry=smooth((t-.30)/1.32),exit=smooth((t-2.55)/1.30);
+ return {depth:t<1.62?-1.7+3.3*entry:t<2.55?1.6:1.6-3.3*exit,
+ door:smooth(t/.30)*(1-smooth((t-3.85)/.25)),
+ hasIce:t>=PURCHASE_HANDOFF,leaving:t>=2.55,turn:smooth((t-2.20)/.35),
+ service:smooth((t-1.48)/.48)*(1-smooth((t-2.20)/.25)),done:t>=PURCHASE_SECONDS};
 }
-export const SEAT_SECONDS=2.9;
+export const SEAT_SECONDS=1.35;
+export const STAND_SECONDS=.72;
 export function seatingPose(t:number){
- return {approach:smooth(t/.75),turn:smooth((t-.65)/.55),bag:smooth((t-1.2)/.85),sit:smooth((t-2.05)/.85),done:t>=SEAT_SECONDS};
+ return {approach:smooth(t/.50),turn:smooth(t/.62),bag:smooth((t-.38)/.80),sit:smooth((t-.62)/.73),done:t>=SEAT_SECONDS};
 }
+export function advanceSeatClock(t:number,dt:number,standing:boolean){
+ return Math.max(0,Math.min(SEAT_SECONDS,t+Math.max(0,dt)*(standing?-SEAT_SECONDS/STAND_SECONDS:1)));
+}
+export function leisureMovement(steer:number,advance:number){return Math.hypot(steer,advance)>.24;}
+export function purchaseExitDuration(depth:number){return Math.max(.25,Math.min(1.4,.18+Math.max(0,depth+1.7)/2.7));}
 export const lickAmount=(time:number)=>Math.pow(Math.max(0,Math.sin(time*1.7)),6);
 // Two-link analytic IK in body space, with a stable elbow bend plane.
 // The input target is clamped to the physically reachable range.
