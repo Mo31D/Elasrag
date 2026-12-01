@@ -146,6 +146,7 @@ export default function App() {
         }
       },
       onError: (msg) => setEngineError(msg),
+      onGraphicsRecovered:()=>setEngineError(null),
     });
 
     engineRef.current = engine;
@@ -378,7 +379,7 @@ export default function App() {
       {/* WebGL Error Fallback */}
       {engineError && (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950 text-slate-100 p-6 text-center">
-          <h1 className="font-display text-2xl font-bold text-rose-400">3D Engine Unavailable</h1>
+          <h1 className="font-display text-2xl font-bold text-slate-100">{engineError.startsWith('Restoring')?'Restoring graphics':'Graphics compatibility'}</h1>
           <p className="mt-2 max-w-md text-sm text-slate-300">{engineError}</p>
           <button type="button" onClick={()=>{const url=new URL(window.location.href);url.searchParams.set('safe','1');url.searchParams.delete('autostart');window.location.replace(url.toString());}} className="mt-5 rounded-xl bg-amber-400 px-5 py-3 font-bold text-slate-950">Restart in compatibility mode</button>
         </div>

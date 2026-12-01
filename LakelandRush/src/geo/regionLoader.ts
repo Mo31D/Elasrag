@@ -18,7 +18,9 @@ export class RegionManager {
   public terrain: TerrainGridData | null = null;
   public lake: LakeData | null = null;
 
+  private readonly abort=new AbortController();
   private chunkCache = new Map<string, WorldChunkData>();
+  public dispose(){this.abort.abort();this.chunkCache.clear();this.loadingChunks.clear();this.availableChunkSet.clear();}
   private loadingChunks = new Map<string, Promise<WorldChunkData | null>>();
   private availableChunkSet = new Set<string>();
   private animalMasks = new WeakMap<WorldChunkData,{road:(x:number,z:number)=>boolean;grazing:(x:number,z:number)=>boolean}>();
@@ -30,10 +32,10 @@ export class RegionManager {
   public async initialize(): Promise<void> {
     const base = `${import.meta.env.BASE_URL}regions/${this.regionId}`;
     const [manifestRes, terrainRes, lakeRes,surveyRes] = await Promise.all([
-      fetch(`${base}/manifest.json`),
-      fetch(`${base}/terrain.json`),
-      fetch(`${base}/lake.json`),
-      this.regionId==='windermere'?fetch(`${base}/ambleside-terrain.json`).catch(()=>null):Promise.resolve(null),
+      fetch(`${base}/manifest.json`,{signal:this.abort.signal}),
+      fetch(`${base}/terrain.json`,{signal:this.abort.signal}),
+      fetch(`${base}/lake.json`,{signal:this.abort.signal}),
+      this.regionId==='windermere'?fetch(`${base}/ambleside-terrain.json`,{signal:this.abort.signal}).catch(()=>null):Promise.resolve(null),
     ]);
 
     if (!manifestRes.ok || !terrainRes.ok || !lakeRes.ok) {
@@ -144,10 +146,10 @@ export class RegionManager {
 
     const promise = (async () => {
       try {
-        const res = await fetch(`${import.meta.env.BASE_URL}regions/${this.regionId}/chunks/${key}.json`);
+        const res = await fetch(`${import.meta.env.BASE_URL}regions/${this.regionId}/chunks/${key}.json`,{signal:this.abort.signal});
         if (!res.ok) return null;
         const data = (await res.json()) as WorldChunkData;
-        this.chunkCache.set(key, data);
+        if(!this.abort.signal.aborted)this.chunkCache.set(key, data);
         return data;
       } catch {
         return null;

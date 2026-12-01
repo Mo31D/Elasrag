@@ -113,6 +113,12 @@ try{
    if(!ext)throw Error('Missing WEBGL_lose_context');ext.loseContext();
  });
  await page.getByRole('button',{name:'Restart in compatibility mode'}).waitFor({timeout:15000});
+ await page.getByTestId('world-renderer').evaluate(canvas=>canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.restoreContext());
+ await page.getByRole('button',{name:'Restart in compatibility mode'}).waitFor({state:'hidden',timeout:15000});
+ await page.waitForFunction(()=>JSON.parse(document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-render-stats')||'{}').tier==='compatibility');
+ console.log('PASS: restored original WebGL context without page reload');
+ await page.getByTestId('world-renderer').evaluate(canvas=>canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext());
+ await page.getByRole('button',{name:'Restart in compatibility mode'}).waitFor({timeout:15000});
  await page.getByRole('button',{name:'Restart in compatibility mode'}).click();
  await page.waitForURL(/safe=1/);
  await page.getByRole('button',{name:'Explore freely',exact:true}).waitFor({timeout:150000});
