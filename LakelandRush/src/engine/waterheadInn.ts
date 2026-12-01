@@ -3,11 +3,12 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type {BuildingFeature} from '../types/game';
 import {buildingGrades,type Ground} from '../geo/surfaceGround';
 import {streetEdge} from '../geo/blackSheepStreet';
+import {innLakeWing,INN_LAKE_FRONT,INN_LAKE_RETURN} from '../geo/waterheadInnPlan';
 import {wallCollider,type SolidCollider,type Point} from '../game/buildingCollision';
 export const WATERHEAD_INN_ID=423874287;
 // A single mapped footprint includes the historic two-storey inn and its lower extensions.
 export function buildWaterheadInn(b:BuildingFeature,ground:Ground,stoneSource:THREE.MeshStandardMaterial,slate:THREE.MeshStandardMaterial){
- const group=new THREE.Group();group.name='The Waterhead Inn - Lake Road photo frontage';
+ const group=new THREE.Group();group.name='The Waterhead Inn - Lake Road and lakeside photo frontages';
  const materials:THREE.Material[]=[],geos:THREE.BufferGeometry[]=[],textures:THREE.Texture[]=[],colliders:SolidCollider[]=[];
  const m=(color:number,roughness=.85)=>{const a=new THREE.MeshStandardMaterial({color,roughness});materials.push(a);return a;};
  const stone=stoneSource.clone();stone.color.set(0x696863);materials.push(stone);
@@ -23,6 +24,7 @@ export function buildWaterheadInn(b:BuildingFeature,ground:Ground,stoneSource:TH
  // Full footprint foundation and one-storey wings, then a connected upper floor.
  extrude(ring,Math.min(base-2.2,buildingGrades(b,ground).low-.35),base+low,stone);
  extrude(main,base+low-.02,base+eaves,stone);
+ const west=innLakeWing(b);extrude(west,base+low-.02,base+eaves,stone);
  const roof=(root:THREE.Group,w:number,d:number,h:number,y:number,z:number,hip=false)=>{
   const pos:number[]=[],uv:number[]=[];const a=[-w/2,y,z],b=[w/2,y,z],c=[w/2,y,z-d],d0=[-w/2,y,z-d],p=[0,y+h,z-(hip?d*.22:0)],q=[0,y+h,z-d+(hip?d*.22:0)];
   const tri=(a:number[],b:number[],c:number[])=>{pos.push(...a,...b,...c);uv.push(0,0,1,0,1,1);};
@@ -72,12 +74,158 @@ export function buildWaterheadInn(b:BuildingFeature,ground:Ground,stoneSource:TH
    if(i===0)roof(root,L-.1,6.0,1.7,low,.08,true);
   }
  }
+ // Lake-facing historic elevation: road-facing white joinery, projecting bays,
+ // iron veranda, cross-gables and a low glazed bar. All measurements are photo estimates.
+ const windowAt=(root:THREE.Group,x:number,y:number,w:number,h:number,z:number,arch=false)=>{
+  const f=new THREE.Group();f.position.z=z;root.add(f);sash(f,x,y,w,h,arch);
+ };
+ const bay=(root:THREE.Group,x:number,w:number,depth:number,from:number,to:number,tall:boolean)=>{
+  const y=(from+to)/2,h=to-from,front=w*.73;
+  // Angled cheeks, solid plinth and projecting white cornices.
+  box(w,.19,depth,x,from+.095,depth/2,trim,root);
+  box(front,h,depth*.16,x,y,depth*.91,cream,root);
+  for(const side of [-1,1]){
+   const cheek=new THREE.Group();cheek.position.set(x+side*(w+front)/4,0,depth*.5);
+   cheek.rotation.y=side*Math.atan2(depth,(w-front)/2);root.add(cheek);
+   const width=Math.hypot((w-front)/2,depth);
+   box(width,h,.11,0,y,0,cream,cheek);
+   for(const yy of tall?[from+1.05,to-1.03]:[y])windowAt(cheek,0,yy,Math.min(width-.20,.72),tall?1.75:Math.min(1.68,h-.30),.07);
+  }
+  for(const yy of tall?[from+1.02,to-1.02]:[y]){
+   for(const f of [-1,0,1])windowAt(root,x+f*front/3,yy,front/3-.07,tall?1.76:Math.min(1.73,h-.25),depth+.018);
+  }
+  if(tall)box(w+.05,.17,depth+.10,x,(from+to)/2,depth/2,trim,root);
+  box(w+.20,.14,depth+.15,x,to+.045,depth/2,sill,root);
+ };
+ const veranda=(root:THREE.Group,x:number,w:number)=>{
+  const d=1.65;
+  box(w,.19,d,x,3.34,d/2,slate,root);
+  box(w+.09,.09,.13,x,3.46,d,trim,root);
+  for(let u=x-w/2+.12;u<=x+w/2+.01;u+=w/3.1){
+   rod(v(u,.05,d-.09),v(u,3.36,d-.09),.043,iron,root);
+   rod(v(u,2.77,d-.09),v(u+.27,3.34,d-.09),.025,iron,root);
+  }
+  for(const z of [d-.04]){
+   for(const h of [3.53,4.34])rod(v(x-w/2,h,z),v(x+w/2,h,z),.026,iron,root);
+   for(let u=x-w/2+.09;u<x+w/2;u+=.25)rod(v(u,3.53,z),v(u,4.34,z),.015,iron,root);
+  }
+ };
+ const conservatory=(root:THREE.Group,x:number,w:number,d:number,e:ReturnType<typeof streetEdge>)=>{
+  const h=2.88;
+  box(w,.18,d,x,.09,d/2,sill,root);
+  box(w,h-.28,.12,x,h/2,d-.04,glass,root);
+  for(const side of [-1,1]){
+   box(.11,h-.28,d,x+side*w/2,h/2,d/2,glass,root);
+   for(let z=.15;z<d;z+=.70)box(.085,h-.10,.085,x+side*w/2,h/2,z,trim,root);
+  }
+  for(let u=x-w/2;u<=x+w/2+.01;u+=w/Math.ceil(w/.84))box(.095,h-.10,.12,u,h/2,d+.035,trim,root);
+  for(const yy of [.24,1.0,2.23,2.71])box(w,.085,.12,x,yy,d+.045,trim,root);
+  box(w+.25,.21,d+.19,x,h+.015,d/2,cream,root);
+  box(w+.32,.12,d+.22,x,h+.18,d/2,slate,root);
+  // Keep the external glazing solid during walking and allow roof landing.
+  const pt=(u:number,z:number):Point=>[e.x+u*Math.cos(e.yaw)+z*Math.sin(e.yaw),e.z-u*Math.sin(e.yaw)+z*Math.cos(e.yaw)];
+  colliders.push(wallCollider(pt(x-w/2,d/2),pt(x+w/2,d/2),d,base+h+.24,base+h+.24));
+ };
+ const patio=(root:THREE.Group,x:number,z:number)=>{
+  const y=.05;
+  rod(v(x,y,z),v(x,y+1.04,z),.045,iron,root);
+  const table=add(new THREE.CylinderGeometry(.46,.46,.07,12),pot,root);table.position.set(x,y+.75,z);
+  rod(v(x,y+.79,z),v(x,y+2.35,z),.025,iron,root);
+  const umbrella=add(new THREE.ConeGeometry(1.06,.31,10),black,root);umbrella.position.set(x,y+2.18,z);
+  for(const side of [-1,1]){
+   box(.42,.08,.44,x+side*.74,y+.44,z,pot,root);
+   for(const dx of [-.15,.15])for(const dz of [-.15,.15])box(.045,.42,.045,x+side*.74+dx,y+.21,z+dz,iron,root);
+   box(.08,.45,.44,x+side*.93,y+.69,z,pot,root);
+  }
+ };
+ const localGable=(root:THREE.Group,x:number,w:number,rise:number,d:number)=>{
+  const f=new THREE.Group();f.position.x=x;root.add(f);gable(f,w,rise,d);
+ };
+ // Edge 6 faces the lake across Borrans Road. Edge 7 is the glazed return;
+ // edge 8 is the recessed continuation of the historic frontage.
+ {
+  const {root,e}=rootFor(INN_LAKE_FRONT);
+  for(const x of [-9.2,-6.55,1.15,3.65,7.25,9.8]){
+   sash(root,x,5.08,1.10,1.77,false);
+   sash(root,x,1.78,1.16,2.08,false);
+  }
+  localGable(root,-8.0,5.65,1.95,4.4);
+  localGable(root,2.15,4.75,1.72,4.0);
+  bay(root,-3.40,3.12,.87,.35,6.48,true);
+  localGable(root,-3.40,3.80,1.38,3.6);
+  veranda(root,-7.95,6.0);
+  conservatory(root,6.60,8.0,1.58,e);
+  sign(root,2.20,3.60,.27,3.85,.62);
+  for(const [x,z] of [[-9.1,2.8],[-5.6,2.8],[3.3,2.95],[7.0,2.95],[10.1,2.95]])patio(root,x,z);
+  // Stone chimney stacks on the lake wing, not freestanding in the road.
+  for(const [x,z,h] of [[-9.8,-2.8,2.1],[-2.7,-3.2,1.75],[2.4,-2.8,1.9],[8.9,-3.0,1.55]]){
+   box(.85,h,.84,x,eaves+1.05+h/2,z,stone,root);
+   box(1.03,.14,1.02,x,eaves+1.05+h,z,sill,root);
+  }
+  // Window boxes and planted tubs on terrace.
+  for(const x of [-10.4,-5.4,.2,10.9]){
+   box(.75,.34,.42,x,.25,2.0,pot,root);
+   const a=add(new THREE.IcosahedronGeometry(.38,1),leaf,root);a.position.set(x,.62,2.0);a.scale.set(1,.85,.75);
+  }
+ }
+ {
+  const {root,e}=rootFor(INN_LAKE_RETURN);
+  for(const x of [-4.0,0,4.0])sash(root,x,5.05,1.13,1.65);
+  conservatory(root,0,Math.min(e.length-.55,10.2),1.25,e);
+ }
+ {
+  const {root,e}=rootFor(8),L=e.length;
+  for(const x of [-L*.38,-L*.17,L*.13,L*.37]){
+   sash(root,x,5.08,1.13,1.76,x>5);sash(root,x,1.83,1.20,2.13,x>5);
+  }
+  localGable(root,-L*.27,5.4,1.78,4.1);
+  localGable(root,L*.32,5.9,2.02,4.2);
+  bay(root,-L*.26,3.30,.67,.40,6.3,true);
+  bay(root,L*.30,3.28,.73,.45,3.07,false);
+  for(const [x,z] of [[-5,2.05],[.2,2.1],[5.4,2.1]])patio(root,x,z);
+ }
+ // Smaller end/return elevations need windows too, without inventing large extensions.
+ for(const i of [2,3,4,5,9,10,21,22,23,24,25,26]){
+  const {root,e}=rootFor(i),L=e.length;if(L<2.1)continue;
+  const n=Math.min(11,Math.max(1,Math.floor(L/3.0)));
+  for(let j=0;j<n;j++){
+   const x=-L/2+(j+.5)*L/n;
+   if(i===5||i===9||i===10)sash(root,x,5.05,Math.min(1.10,L/n*.48),1.66);
+   sash(root,x,1.76,Math.min(1.12,L/n*.48),1.75);
+  }
+ }
+ // Close the lake-wing roof over the actual footprint, splitting at the ridge.
+ const westE=streetEdge(b,INN_LAKE_FRONT);
+ const depthAt=([x,z]:Point)=>-((x-westE.x)*westE.nx+(z-westE.z)*westE.nz);
+ const westRidge=5.4,westY=(p:Point)=>base+eaves+2.0*Math.max(0,1-Math.abs(depthAt(p)-westRidge)/westRidge);
+ const westClip=(side:number)=>{
+  const out:Point[]=[];for(let i=0;i<west.length;i++){
+   const a=west[i],b=west[(i+1)%west.length],da=depthAt(a)-westRidge,db=depthAt(b)-westRidge,ia=da*side>=-1e-8,ib=db*side>=-1e-8;
+   if(ia)out.push(a);if(ia!==ib){const t=da/(da-db);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}
+  }return out;
+ };
+ const wp:number[]=[],wu:number[]=[];
+ for(const side of [-1,1]){
+  const poly=westClip(side);for(const face of THREE.ShapeUtils.triangulateShape(poly.map(([x,z])=>new THREE.Vector2(x,z)),[])){
+   let [a,b,c]=face.map(i=>poly[i]);if((b[1]-a[1])*(c[0]-a[0])-(b[0]-a[0])*(c[1]-a[1])>0)[b,c]=[c,b];
+   // Positive y normal is negative signed area in x/z.
+   for(const p of [a,b,c]){wp.push(p[0],westY(p),p[1]);wu.push(p[0]/2,p[1]/2);}
+  }
+ }
+ const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(wp,3));wg.setAttribute('uv',new THREE.Float32BufferAttribute(wu,2));wg.computeVertexNormals();add(wg,slate);
+ const fp:number[]=[],fu:number[]=[];
+ for(let i=0;i<west.length;i++){
+  const a=west[i],b=west[(i+1)%west.length],ds=depthAt(a)-westRidge,de=depthAt(b)-westRidge,ps:Point[]=[a];
+  if(ds*de<0){const t=ds/(ds-de);ps.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}ps.push(b);
+  for(let j=1;j<ps.length;j++){const A=ps[j-1],B=ps[j];for(const [p,y] of [[A,base+eaves],[B,base+eaves],[B,westY(B)],[A,base+eaves],[B,westY(B)],[A,westY(A)]] as [Point,number][]){fp.push(p[0],y,p[1]);fu.push(p[0]/2,y/2);}}
+ }
+ const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.Float32BufferAttribute(fp,3));fg.setAttribute('uv',new THREE.Float32BufferAttribute(fu,2));fg.computeVertexNormals();const westStone=stone.clone();westStone.side=THREE.DoubleSide;materials.push(westStone);add(fg,westStone);
  // Main ridge with connected roof planes; all visible gables have masonry beneath them.
  // Continuous pitched main roof, clipped to the mapped upper-storey polygon.
  const ridge=115.1,roofY=(x:number)=>base+eaves+2.05*Math.max(0,1-Math.abs(x-ridge)/6.5);
  const clip=(side:number)=>{const out:Point[]=[];for(let i=0;i<main.length;i++){const a=main[i],b=main[(i+1)%main.length],inside=(p:Point)=>side*(p[0]-ridge)>=-1e-8;if(inside(a))out.push(a);if(inside(a)!==inside(b)){const t=(ridge-a[0])/(b[0]-a[0]);out.push([ridge,a[1]+t*(b[1]-a[1])]);}}return out;};
  const roofPositions:number[]=[],roofUV:number[]=[];
- for(const side of [-1,1]){const p=clip(side);for(const face of THREE.ShapeUtils.triangulateShape(p.map(([x,z])=>new THREE.Vector2(x,z)),[])){let [a,b,c]=face.map(i=>p[i]);if((b[1]-a[1])*(c[0]-a[0])-(b[0]-a[0])*(c[1]-a[1])<0)[b,c]=[c,b];for(const [x,z] of [a,b,c]){roofPositions.push(x,roofY(x),z);roofUV.push(x/2,z/2);}}}
+ for(const side of [-1,1]){const p=clip(side);for(const face of THREE.ShapeUtils.triangulateShape(p.map(([x,z])=>new THREE.Vector2(x,z)),[])){let [a,b,c]=face.map(i=>p[i]);if((b[1]-a[1])*(c[0]-a[0])-(b[0]-a[0])*(c[1]-a[1])>0)[b,c]=[c,b];for(const [x,z] of [a,b,c]){roofPositions.push(x,roofY(x),z);roofUV.push(x/2,z/2);}}}
  const roofGeo=new THREE.BufferGeometry();roofGeo.setAttribute('position',new THREE.Float32BufferAttribute(roofPositions,3));roofGeo.setAttribute('uv',new THREE.Float32BufferAttribute(roofUV,2));roofGeo.computeVertexNormals();add(roofGeo,slate);
  const fill:number[]=[],fillUV:number[]=[];for(let i=0;i<main.length;i++){const a=main[i],b=main[(i+1)%main.length],points:Point[]=[a];if((a[0]-ridge)*(b[0]-ridge)<0){const t=(ridge-a[0])/(b[0]-a[0]);points.push([ridge,a[1]+t*(b[1]-a[1])]);}points.push(b);for(let j=1;j<points.length;j++){const [x,z]=points[j-1],[xx,zz]=points[j];const A=[x,base+eaves,z],B=[xx,base+eaves,zz],C=[xx,roofY(xx),zz],D=[x,roofY(x),z];fill.push(...A,...B,...C,...A,...C,...D);fillUV.push(0,0,1,0,1,1,0,0,1,1,0,1);}}
  const fillGeo=new THREE.BufferGeometry();fillGeo.setAttribute('position',new THREE.Float32BufferAttribute(fill,3));fillGeo.setAttribute('uv',new THREE.Float32BufferAttribute(fillUV,2));fillGeo.computeVertexNormals();const roofStone=stone.clone();roofStone.side=THREE.DoubleSide;materials.push(roofStone);add(fillGeo,roofStone);

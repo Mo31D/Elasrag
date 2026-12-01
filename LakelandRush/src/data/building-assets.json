@@ -30,14 +30,14 @@
     "name": "The Waterhead Inn",
     "assetUrl": "regions/windermere/assets/waterhead-inn.glb",
     "positionSource": "OSM way with linked FHRS 299044; Lake Road address",
-    "orientationSource": "Street-facing edges 6 and 8 of OSM footprint",
+    "orientationSource": "Mapped OSM footprint; lake-facing edges 6, 7, 8 and secondary returns, opposite the existing eastern frontage",
     "groundElevationM": 42.26,
     "roofCrestAboveLocalBaseM": 9.75,
     "heightSource": "DSM percentiles and street photographs",
     "floorCount": 2,
     "roofForm": "Slated cross-gables; approximate secondary roof volumes",
     "wallMaterial": "Rubble slate and cream-painted joinery",
-    "facade": "Projecting white bay, gabled bays, chimney stacks, veranda and glazed vestibule",
+    "facade": "Runtime reference model: both Lake Road and Borrans Road lake-facing elevations; projecting white bays, slate cross-gables, iron veranda and glazed bar",
     "frontage": null,
     "referenceIds": [
       "commons-nilfanion-6783",
@@ -47,7 +47,7 @@
     "lod": [
       "waterhead-inn.glb"
     ],
-    "collision": "Existing footprint bounding box"
+    "collision": "Mapped solid footprint, roof surfaces and projected glazed bar colliders"
   },
   {
     "buildingId": 256765270,
