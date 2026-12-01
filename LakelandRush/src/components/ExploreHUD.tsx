@@ -7,6 +7,12 @@ import {mapDistance} from '../geo/mapTravel';
 const control='pointer-events-auto flex items-center justify-center rounded-full border border-white/35 bg-slate-950/55 text-white active:bg-white/30 touch-none';
 const paceOrder:ExplorePace[]=['walk','run','sprint'];
 const paths=navigation.approaches.map(a=>a.points);
+// Human posture pictograms; accessible action names stay on the button only.
+function SeatActionIcon({standing}:{standing:boolean}){
+ return <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+  {standing?<><circle cx="13" cy="5" r="2.5"/><path d="M13 10v10m-5-6 5-4 5 4m-5 6-4 8m4-8 4 8M23 20V9m-4 4 4-4 4 4"/></>:<><circle cx="12" cy="5" r="2.5"/><path d="M12 10v9h9v9m-9-16 7 3m-11-3v10h12M8 22v6m12-6v6M25 5v10m-3-3 3 3 3-3"/></>}
+ </svg>;
+}
 export function ExploreHUD(p:GameHUDProps){
  const {hud}=p;
  const [touch,setTouch]=useState(()=>window.matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0);
@@ -77,7 +83,7 @@ export function ExploreHUD(p:GameHUDProps){
 
    {hud.leisureMode==='buying'&&<span className="rounded-lg bg-slate-950/75 px-3 py-2 text-xs text-white">Buying ice cream…</span>}
    {hud.canBuyIce&&<button type="button" className="pointer-events-auto rounded-xl bg-teal-200 px-4 py-3 text-sm font-semibold text-slate-950" onClick={()=>{clear();p.onLeisureAction('buy')}}>Buy ice cream</button>}
-   {(hud.canSit||hud.leisureMode==='seated')&&<button type="button" className="pointer-events-auto rounded-xl bg-white/90 px-4 py-3 text-sm font-semibold text-slate-950" onClick={()=>{clear();p.onLeisureAction(hud.leisureMode==='seated'?'stand':'sit')}}>{hud.leisureMode==='seated'?'Stand up':'Sit down'}</button>}
+   {(hud.canSit||hud.leisureMode==='seated')&&<button type="button" data-testid="seat-action" aria-label={hud.leisureMode==='seated'?'Stand up':'Sit down'} className={control+' h-14 w-14'} onClick={()=>{clear();p.onLeisureAction(hud.leisureMode==='seated'?'stand':'sit')}}><SeatActionIcon standing={hud.leisureMode==='seated'}/></button>
    {!!hud.iceRemaining&&hud.iceRemaining>0&&<span className="rounded-lg bg-slate-950/70 px-3 py-2 text-xs text-white">Ice cream · {Math.ceil(hud.iceRemaining)}s</span>}
    {hud.canStartParasail&&<button type="button" data-testid="parasail-start" className="pointer-events-auto rounded-xl bg-teal-300 px-4 py-3 text-sm font-semibold text-slate-950 shadow-lg" onClick={()=>{clear();p.onParasail()}}>Parasailing Experience</button>}
     {hud.parasailing?.canReturn&&<button type="button" data-testid="parasail-return" className="pointer-events-auto rounded-xl bg-white/90 px-4 py-3 text-sm font-semibold text-slate-950" onClick={()=>{clear();p.onParasailReturn()}}>Return to pier</button>}
@@ -104,6 +110,6 @@ export function ExploreHUD(p:GameHUDProps){
     {!hud.leisureMode&&!hud.cruiseMode&&!hud.parasailing&&!hud.animal&&touch&&!hud.busMode&&!hud.insideShop&&!hud.flying&&hud.waterMode!=='swimming'&&hud.waterMode!=='rowing'&&<button type="button" aria-label="Jump (tap twice for double jump)" className={control+' h-16 w-16'} onPointerDown={e=>{if(e.button!==0)return;e.preventDefault();p.onTouchJump()}} onClick={e=>{if(e.detail===0)p.onTouchJump()}}><ArrowUp size={26}/></button>}
    </div>
   </div>
-  <div className="absolute bottom-1 left-1/2 -translate-x-1/2 text-[9px] text-white/50">V64</div>
+  <div className="absolute bottom-1 left-1/2 -translate-x-1/2 text-[9px] text-white/50">V65</div>
  </div>;
 }
