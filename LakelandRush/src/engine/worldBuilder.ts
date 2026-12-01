@@ -12,7 +12,7 @@ import type {
 import { isPointInLake, pointInRing, sampleTerrainHeight } from '../geo/projection';
 import { buildWaterheadShoreDistance, shorelineDistance, WATERHEAD_WATER_BOUNDS } from './waterhead-water';
 import {createPicnicShop,waterfrontSeats,type PicnicShop} from './leisure';
-import type {Seat} from '../game/leisure';
+import {benchCollisionRuns,type Seat} from '../game/leisure';
 import { buildWaterfrontDetails, groundSurface, WATERHEAD_SIDEWALKS } from './waterfront';
 import { buildSignage } from './signage';
 import {buildGrass} from './grass';
@@ -819,6 +819,10 @@ export function buildChunkGroup(
     }
     if (b.id !== 658735202 || !asset) colliders.push({ ...built.bounds, ...(b.id===BRIDGE_HOUSE_ID&&asset&&localStream?.points.length?{topY:localStream.bridgeBase()+6.26}:{}), ...(coffee&&b.id===PET_SHOP_ID?{topY:new THREE.Box3().setFromObject(coffee.group).max.y}:{}), roofAt, isRoof:true, outline: b.pts.map(([x, z]) => [x + b.cx, z + b.cz]) });
   }
+
+  // Seats are physical furniture during free movement; the scripted sit animation
+  // enters the seat deliberately without running the normal locomotion sweep.
+  for(const seat of seats)for(const run of benchCollisionRuns(seat))colliders.push(wallCollider(run.a,run.b,run.width,run.top,run.top));
 
   if (chunk.key === '0_-4') {
     const cross = amblesideNavigation.stops.find(stop => stop.id === 'market');

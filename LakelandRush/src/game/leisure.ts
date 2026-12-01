@@ -44,3 +44,11 @@ export function iceGripTarget(mouth:Vec3,fraction:number,up:Vec3):[number,number
  const radius=.065*fraction,center=.095+.037*fraction;
  return [mouth[0]-up[0]*center,mouth[1]-up[1]*center,mouth[2]-radius-.004-up[2]*center];
 }
+
+// Bench seat and rear backrest share the dimensions of the authored models.
+export function benchCollisionRuns(seat:Seat){
+ const shop=seat.id.startsWith('picnic-'),half=shop?1.14:.78,depth=shop?.54:.39;
+ const axis=[Math.cos(seat.yaw),-Math.sin(seat.yaw)],back=[Math.sin(seat.yaw),Math.cos(seat.yaw)];
+ const line=(offset:number)=>({a:[seat.x-axis[0]*half+back[0]*offset,seat.z-axis[1]*half+back[1]*offset] as [number,number],b:[seat.x+axis[0]*half+back[0]*offset,seat.z+axis[1]*half+back[1]*offset] as [number,number]});
+ return [{...line(0),width:depth,top:seat.ground+seat.height},{...line(depth/2-.055),width:.10,top:seat.ground+(shop?.94:.925)}];
+}

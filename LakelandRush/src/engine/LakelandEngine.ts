@@ -1755,7 +1755,7 @@ export class LakelandEngine {
   public leisureAction(action:'buy'|'sit'|'stand'){
    if(action==='stand'){this.standFromSeat();return;}
    if(action==='buy'){const shop=this.nearbyPicnic();if(!shop)return;this.purchase={shop,t:0,x:this.playerX,y:this.playerY,z:this.playerZ};this.exploreFirst=false;this.explorePitch=0;}
-   else{const seat=this.nearbySeat();if(!seat)return;this.leisureSeat=seat;this.seatTransition={time:0,standing:false,x:this.playerX,y:this.playerY,z:this.playerZ,yaw:this.playerHeading};this.exploreFirst=false;this.explorePitch=0;}
+   else{const seat=this.nearbySeat();if(!seat)return;this.leisureSeat=seat;this.seatTransition={time:0,standing:false,x:this.playerX,y:this.playerY,z:this.playerZ,yaw:this.playerHeading};this.exploreFirst=false;this.explorePitch=0;this.exploreYaw=seat.yaw+Math.PI*.72;}
    this.onWindowBlur();this.playerVy=0;this.exploreSpeed=0;this.pushHudSnapshot();
   }
   private restoreBackpack(){if(!this.runner)return;this.runner.bodyPivot.add(this.runner.backpack);this.runner.backpack.position.set(0,0,0);this.runner.backpack.rotation.set(0,0,0);this.runner.backpackHarness.scale.set(1,1,1);this.runner.backpackHarness.position.set(0,0,0);this.runner.scarfTail.visible=!this.attendantSelected;for(const k of this.runner.knees){k.rotation.set(0,0,0);k.scale.setScalar(1);}for(const elbow of this.runner.elbows)elbow.rotation.set(0,0,0);}
@@ -1794,7 +1794,6 @@ export class LakelandEngine {
    this.playerX=lerp(lerp(from.x,front.x,a),seat.x,pose.sit);this.playerZ=lerp(lerp(from.z,front.z,a),seat.z,pose.sit);
    this.playerY=lerp(from.y,seat.ground,Math.max(pose.approach,pose.sit));
    this.playerHeading=from.yaw+turn*pose.turn;
-   if(tr&&tr.time<.05&&!tr.standing)this.exploreYaw=seat.yaw+Math.PI*.72;
    r.root.position.set(this.playerX,this.playerY,this.playerZ);r.root.rotation.set(0,this.playerHeading,0);
    const walking=tr&&tr.time<.75&&!tr.standing;
    if(walking){this.stridePhase+=dt*6;animateRunnerRig(r,{stridePhase:this.stridePhase,speedMps:1.2,isAirborne:false,isSliding:false,isGrinding:false,steerTilt:0,squashY:1,time:this.elapsedTime,dt,waterMode:'land'});}
