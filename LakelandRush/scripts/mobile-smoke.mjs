@@ -114,6 +114,20 @@ try{
    await page.waitForFunction(()=>{const d=JSON.parse(document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-leisure')||'{}');return d.seated===false&&d.bagOnGround===false;});
    console.log('PASS: picnic purchase, ice cream, seat and backpack lifecycle');
  }
+ // Dedicated photographic viewpoints ensure the correct custom landmark really loads
+ // in the full streamed world, not just in the geometry unit tests.
+ if(process.env.CRUISE_SMOKE==='1'){
+   for(const name of ['inn','hills']){
+     await page.goto('http://127.0.0.1:4173/LakelandRush/?landmark-test='+name,{waitUntil:'domcontentloaded'});
+     await page.getByRole('button',{name:'Explore freely',exact:true}).click({timeout:150000});
+     await page.waitForFunction(name=>document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-landmark-ready')===name,name,{timeout:90000});
+     await page.setViewportSize({width:1024,height:768});
+     await page.screenshot({path:dir+'/landmark-'+name+'.png'});
+     assert.deepEqual(errors,[],'no uncaught errors rendering '+name);
+     console.log('PASS: landmark loaded and rendered '+name);
+   }
+   await page.setViewportSize({width:390,height:650});
+ }
  // Run all mapped sprint levels in the same browser session, then repeat one.
  // This covers route selection, launch, cleanup, and returning from distant towns.
  await page.getByRole('button',{name:'Pause and settings menu'}).click();

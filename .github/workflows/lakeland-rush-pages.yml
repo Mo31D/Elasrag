@@ -68,6 +68,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # A newer source revision must be tested by its own run, not overwritten by an older build.
+          git fetch origin main
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+            echo 'Superseded by a newer main revision; skipping stale publication.'
+            exit 0
+          fi
           git add -A -- LakelandRush/index.html LakelandRush/assets LakelandRush/regions
           if ! git diff --cached --quiet; then
             git config user.name 'github-actions[bot]'

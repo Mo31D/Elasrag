@@ -30,6 +30,7 @@ export function buildHillsStation(ground:Ground){
  box(W,.32,D,0,underside+.16,0,white);
  for(const side of [-1,1]){
   box(W-.15,.40,.13,0,underside+.24,side*(D/2+.045),green);
+  rod(new THREE.Vector3(-W/2+.24,underside+.24,side*(D/2+.12)),new THREE.Vector3(W/2-.24,underside+.24,side*(D/2+.12)),.14,green);
   box(.13,.40,D-.10,side*(W/2+.045),underside+.24,0,green);
   box(W,.085,.17,0,underside+.47,side*(D/2+.05),white);
   box(.17,.085,D,side*(W/2+.05),underside+.47,0,white);
@@ -59,6 +60,8 @@ export function buildHillsStation(ground:Ground){
   }
  }
  const shop=hillsShop,sy=Math.max(...[-7,0,7].map(u=>floor(u,shop.d))),front=shop.d+shop.depth/2;
+ const foundation=Math.min(sy-.08,...[-shop.width/2,shop.width/2].flatMap(u=>[-shop.depth/2,shop.depth/2].map(d=>floor(u,shop.d+d))))-.12;
+ box(shop.width,sy-foundation,shop.depth,shop.u,(sy+foundation)/2,shop.d,stone);
  box(shop.width,2.93,shop.depth,shop.u,sy+1.465,shop.d,stone);
  box(shop.width+.25,.18,shop.depth+.25,0,sy+3.02,shop.d,white);
  box(10.9,.62,.11,.45,sy+2.61,front+.08,green);

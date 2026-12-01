@@ -169,6 +169,7 @@ export class LakelandEngine {
   private readonly benchmarkView = import.meta.env.DEV || import.meta.env.VITE_ENABLE_WATERHEAD_BENCHMARK === '1'
     ? new URLSearchParams(location.search).get('benchmark')
     : null;
+  private readonly landmarkTest=import.meta.env.VITE_ENABLE_CRUISE_TEST==='1'?new URLSearchParams(location.search).get('landmark-test'):null;
   private renderer!: THREE.WebGLRenderer;
   private scene!: THREE.Scene;
   private camera!: THREE.PerspectiveCamera;
@@ -805,6 +806,10 @@ export class LakelandEngine {
     this.prepareRoute(route, prevRecord);
     this.skyDropTimer = route.mode === 'sprint' ? .85 : 0;
     this.keysHeld.clear();
+    if(route.mode==='freeroam'&&(this.landmarkTest==='inn'||this.landmarkTest==='hills')){
+      this.playerX=this.landmarkTest==='inn'?80:75;this.playerZ=this.landmarkTest==='inn'?-348:-1208;
+      this.playerHeading=this.exploreYaw=-Math.PI/2;
+    }
     await this.updateChunkStreaming(this.playerX, this.playerZ, true);
     if(this.disposed||this.contextLost)throw Error('Graphics context unavailable');
     this.playerY=Math.max(.5,this.walkSurface(this.playerX,this.playerZ),this.deckHeightAt(this.playerX,this.playerZ));
@@ -1710,6 +1715,18 @@ export class LakelandEngine {
       this.runner.root.visible = false;
       this.routePropsGroup.visible = false;
       this.materials.waterUniforms.uTime.value = 14;
+    }
+    if(this.gameState==='playing'&&this.landmarkTest==='inn'||this.gameState==='playing'&&this.landmarkTest==='hills'){
+      const inn=this.landmarkTest==='inn',chunk=this.loadedChunks.get(inn?'0_-1':'0_-3');
+      const name=inn?'The Waterhead Inn - Lake Road and lakeside photo frontages':'Hills BP – reference forecourt';
+      const model=chunk?.group.getObjectByName(name);
+      if(model){
+        const x=inn?70:66,z=inn?-349:-1210,tx=inn?98:87,tz=inn?-346:-1208;
+        this.camera.position.set(x,Math.max(.45,this.walkSurface(x,z))+2.0,z);
+        this.camera.lookAt(tx,Math.max(.45,this.walkSurface(tx,tz))+(inn?3.25:2.15),tz);
+        this.camera.fov=inn?74:72;this.camera.updateProjectionMatrix();this.runner.root.visible=false;
+        this.renderer.domElement.dataset.landmarkReady=this.landmarkTest!;
+      }
     }
     this.atmosphere?.dome.position.copy(this.camera.position);
     if(view||now-this.lastDecorUpdate>=125){

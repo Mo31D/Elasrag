@@ -10,5 +10,6 @@ test('BP canopy faces the mapped main road to the west and is parallel to it',()
 test('station keeps canopy, pumps, shop and roadside sign within the mapped site',()=>{
  for(const u of [-hillsFrame.length/2,hillsFrame.length/2])for(const d of [-hillsFrame.depth/2,hillsFrame.depth/2])assert.ok(pointInRing(...hillsPoint(u,d),site));
  for(const p of [...hillsPumps,hillsShop,hillsSign])assert.ok(pointInRing(...hillsPoint(p.u,p.d),site));
+ for(const u of [-hillsShop.width/2,hillsShop.width/2])for(const d of [-hillsShop.depth/2,hillsShop.depth/2])assert.ok(pointInRing(...hillsPoint(u,hillsShop.d+d),site));
  assert.ok(hillsShop.d< -hillsFrame.depth/2);
 });

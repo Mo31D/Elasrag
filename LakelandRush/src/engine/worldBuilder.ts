@@ -927,7 +927,8 @@ export function buildChunkGroup(
 
   const siteSurfaces = amblesideSurfaces[chunk.key as keyof typeof amblesideSurfaces] ?? [];
   for (const site of siteSurfaces) {
-    laneGeos.push(groundSurface(site.points, surfaceGround, .065, true));
+    if(site.id===658735201){const concrete=new THREE.MeshStandardMaterial({color:0x99968d,roughness:.94});streetMaterials.push(concrete);addBatch([groundSurface(site.points,surfaceGround,.071,true)],concrete,false,true);}
+    else laneGeos.push(groundSurface(site.points, surfaceGround, .065, true));
   }
 
   addBatch(primaryGeos, materials.primaryRoad, false,true);
