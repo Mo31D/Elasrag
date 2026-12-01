@@ -110,6 +110,7 @@ export class BoatAttendant{
   };
   for(const part of [rig.bodyPivot,rig.headGroup,rig.leftArm,rig.rightArm,rig.leftLeg,rig.rightLeg])
    for(const child of part.children)if(child instanceof THREE.Mesh&&child!==rig.flightSuit)child.visible=false;
+  rig.backpack.visible=false;
   copy(this.root,rig.bodyPivot,-.84,1,true);copy(this.upper,rig.bodyPivot,.16,1,true);
   copy(this.head,rig.headGroup,.17);
   copy(this.left,rig.leftArm,.03,.77);copy(this.right,rig.rightArm,.03,.77);

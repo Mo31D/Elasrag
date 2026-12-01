@@ -11,6 +11,8 @@ import type {
 } from '../types/game';
 import { isPointInLake, pointInRing, sampleTerrainHeight } from '../geo/projection';
 import { buildWaterheadShoreDistance, shorelineDistance, WATERHEAD_WATER_BOUNDS } from './waterhead-water';
+import {createPicnicShop,waterfrontSeats,type PicnicShop} from './leisure';
+import type {Seat} from '../game/leisure';
 import { buildWaterfrontDetails, groundSurface, WATERHEAD_SIDEWALKS } from './waterfront';
 import { buildSignage } from './signage';
 import {buildGrass} from './grass';
@@ -69,6 +71,8 @@ export interface WorldMaterials {
 export interface BuiltChunkResult {
   key: string;
   group: THREE.Group;
+  seats:Seat[];
+  picnic:PicnicShop|null;
   colliders: SolidCollider[];
   roadDecks: Array<{ ax: number; az: number; bx: number; bz: number; ay: number; by: number; halfWidth: number }>;
   pierDecks: Array<{ outline: Array<[number, number]>; y: number }>;
@@ -731,6 +735,8 @@ export function buildChunkGroup(
     (x, z) => Math.max(.45, surfaceGround(x,z)), (x, z) => isPointInLake(lake, x, z),materials.countryLane.map,
   ) : null;
   if (waterfront) group.add(waterfront.group);
+  const seats=waterfront?waterfrontSeats((x,z)=>Math.max(.45,surfaceGround(x,z))):[];
+  let picnic:PicnicShop|null=null;
   const localStream=chunk.key==='0_-4'||chunk.key==='-1_-4'||chunk.key==='1_-4'?stockGhyllProfile(lake,terrain):null;
   const grass=buildGrass(chunk,surfaceGround,(x,z)=>isPointInLake(lake,x,z)||(localStream?.nearest(x,z)?.distance??Infinity)<2.5);group.add(grass.group);
   const disposables: THREE.BufferGeometry[] = [];
@@ -785,6 +791,7 @@ export function buildChunkGroup(
         }
       });
       group.add(model);
+      if(b.id===256765270){picnic=createPicnicShop(model,b,model.position.y);group.add(picnic.group);seats.push(...picnic.seats);}
       roofAt=roofFromModel(model);
       built.wallGeo.dispose();
       built.roofGeo.dispose();
@@ -1265,7 +1272,7 @@ export function buildChunkGroup(
   group.add(signage.group);
   return {
     key: chunk.key,
-    group,
+    group,seats,picnic,
     updateSignage:(x,z,labels,y)=>{signage.update(x,z,labels);grass.update(x,z,y);},
     surfaceAt:(x,z)=>{let y=-Infinity;for(const sample of surfaceSamplers)y=Math.max(y,sample(x,z)??-Infinity);return Number.isFinite(y)?y:undefined;},
     colliders,
@@ -1275,7 +1282,7 @@ export function buildChunkGroup(
     dispose: () => {
       group.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose();});
       disposables.forEach((g) => g.dispose());
-      waterfront?.dispose();grass.dispose();
+      picnic?.dispose();waterfront?.dispose();grass.dispose();
       signage.dispose();
       facades.dispose();customBuildings.forEach(b=>b.dispose());streetMaterials.forEach(m=>m.dispose());
       siteDetails.dispose();fort?.dispose();

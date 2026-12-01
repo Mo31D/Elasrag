@@ -12,6 +12,8 @@ export interface RunnerRig {
   contactShadow: THREE.Mesh;
   scarfTail: THREE.Mesh;
   flightSuit: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  backpack:THREE.Group;
+  knees:THREE.Group[];
 }
 
 /**
@@ -66,30 +68,31 @@ export function createRunnerModel(contactShadowMap: THREE.Texture): RunnerRig {
   }
   // Full-size technical red rucksack: curved load, floating lid, side gussets,
   // dark reinforced base, stitched outer pocket and compression webbing.
-  form(fixed,packRed,[[-.104,0],[-.091,.128],[-.035,.181],[.10,.192],[.28,.194],[.40,.176],[.46,.124],[.465,0]],1,.83,0,.025,.235);
-  ell(fixed,packDark,0,.045,.24,.182,.145,.145);
-  ell(fixed,packBase,0,-.026,.246,.181,.082,.151);
-  ell(fixed,packLight,0,.454,.239,.19,.083,.15);
-  ell(fixed,packRed,0,.218,.356,.137,.177,.055);
-  line(fixed,packDark,[[-.13,.35,.373],[-.146,.22,.388],[-.108,.07,.373],[0,.041,.389],[.108,.07,.373],[.146,.22,.388],[.13,.35,.373]],.005);
-  line(fixed,zip,[[0,.354,.402],[.006,.245,.414],[.008,.12,.405]],.005);
-  box(fixed,silver,.013,.28,.419,.012,.026,.009);
+  const backpack=new THREE.Group();bodyPivot.add(backpack);
+  form(backpack,packRed,[[-.104,0],[-.091,.128],[-.035,.181],[.10,.192],[.28,.194],[.40,.176],[.46,.124],[.465,0]],1,.83,0,.025,.235);
+  ell(backpack,packDark,0,.045,.24,.182,.145,.145);
+  ell(backpack,packBase,0,-.026,.246,.181,.082,.151);
+  ell(backpack,packLight,0,.454,.239,.19,.083,.15);
+  ell(backpack,packRed,0,.218,.356,.137,.177,.055);
+  line(backpack,packDark,[[-.13,.35,.373],[-.146,.22,.388],[-.108,.07,.373],[0,.041,.389],[.108,.07,.373],[.146,.22,.388],[.13,.35,.373]],.005);
+  line(backpack,zip,[[0,.354,.402],[.006,.245,.414],[.008,.12,.405]],.005);
+  box(backpack,silver,.013,.28,.419,.012,.026,.009);
   for(const s of [-1,1]){
     // Shoulder harness wraps over jacket to the front, hip belt and chest strap.
-    line(fixed,packBase,[[s*.132,.31,.155],[s*.136,.465,.078],[s*.143,.437,-.083],[s*.13,.27,-.147],[s*.123,.087,-.135],[s*.168,-.01,-.077]],.023);
-    line(fixed,webbing,[[s*.132,.31,.175],[s*.138,.465,.088],[s*.15,.435,-.101],[s*.139,.25,-.164],[s*.13,.08,-.149]],.012);
-    ell(fixed,packBase,s*.172,.02,.225,.043,.122,.112);
-    line(fixed,webbing,[[s*.175,.395,.245],[s*.135,.32,.375],[s*.11,.17,.411],[s*.14,.03,.367]],.011);
-    line(fixed,webbing,[[s*.195,.24,.25],[s*.184,.23,.333],[s*.14,.2,.389]],.009);
-    line(fixed,webbing,[[s*.192,.105,.24],[s*.181,.09,.33],[s*.145,.07,.377]],.009);
-    box(fixed,buckles,s*.12,.173,.416,.039,.034,.018);
-    box(fixed,buckles,s*.139,.19,-.17,.036,.043,.018);
-    line(fixed,packBase,[[s*.14,-.055,.236],[s*.2,-.045,.105],[s*.19,-.046,-.052],[s*.10,-.045,-.126],[0,-.046,-.145]],.027);
+    line(backpack,packBase,[[s*.132,.31,.155],[s*.136,.465,.078],[s*.143,.437,-.083],[s*.13,.27,-.147],[s*.123,.087,-.135],[s*.168,-.01,-.077]],.023);
+    line(backpack,webbing,[[s*.132,.31,.175],[s*.138,.465,.088],[s*.15,.435,-.101],[s*.139,.25,-.164],[s*.13,.08,-.149]],.012);
+    ell(backpack,packBase,s*.172,.02,.225,.043,.122,.112);
+    line(backpack,webbing,[[s*.175,.395,.245],[s*.135,.32,.375],[s*.11,.17,.411],[s*.14,.03,.367]],.011);
+    line(backpack,webbing,[[s*.195,.24,.25],[s*.184,.23,.333],[s*.14,.2,.389]],.009);
+    line(backpack,webbing,[[s*.192,.105,.24],[s*.181,.09,.33],[s*.145,.07,.377]],.009);
+    box(backpack,buckles,s*.12,.173,.416,.039,.034,.018);
+    box(backpack,buckles,s*.139,.19,-.17,.036,.043,.018);
+    line(backpack,packBase,[[s*.14,-.055,.236],[s*.2,-.045,.105],[s*.19,-.046,-.052],[s*.10,-.045,-.126],[0,-.046,-.145]],.027);
   }
-  line(fixed,webbing,[[-.14,.18,-.164],[0,.17,-.154],[.14,.18,-.164]],.009);
-  box(fixed,buckles,0,.17,-.165,.039,.027,.021);
-  box(fixed,buckles,0,-.045,-.155,.061,.039,.029);
-  line(fixed,webbing,[[-.05,.515,.226],[-.047,.558,.225],[.047,.558,.225],[.05,.515,.226]],.008);
+  line(backpack,webbing,[[-.14,.18,-.164],[0,.17,-.154],[.14,.18,-.164]],.009);
+  box(backpack,buckles,0,.17,-.165,.039,.027,.021);
+  box(backpack,buckles,0,-.045,-.155,.061,.039,.029);
+  line(backpack,webbing,[[-.05,.515,.226],[-.047,.558,.225],[.047,.558,.225],[.05,.515,.226]],.008);
   // Small loose adjustment strap replaces the old exaggerated flying scarf.
   // Keep its own mesh because the existing animation drives it independently.
   const scarfTail=add(bodyPivot,new THREE.BoxGeometry(.027,.13,.009),webbing,.155,.035,.345,false);
@@ -127,29 +130,33 @@ export function createRunnerModel(contactShadowMap: THREE.Texture): RunnerRig {
     return pivot;
   };
   const leftArm=makeArm(-1),rightArm=makeArm(1);
+  const knees:THREE.Group[]=[];
   const makeLeg=(side:-1|1)=>{
     const pivot=new THREE.Group();pivot.position.set(side*.115,-.08,0);bodyPivot.add(pivot);
-    form(pivot,trousers,[[-.59,0],[-.575,.052],[-.46,.064],[-.33,.072],[-.24,.082],[-.10,.101],[.025,.105],[.065,.073],[.07,0]],1,.9);
+    form(pivot,trousers,[[-.32,.073],[-.24,.082],[-.10,.101],[.025,.105],[.065,.073],[.07,0]],1,.9);
+    const lower=new THREE.Group();lower.position.y=-.30;pivot.add(lower);knees.push(lower);
+    form(lower,trousers,[[-.29,0],[-.275,.052],[-.16,.064],[-.03,.072],[.03,.079]],1,.9);
     ell(pivot,knee,0,-.288,-.044,.075,.11,.038);
     line(pivot,seam,[[side*.086,-.08,0],[side*.073,-.27,.014],[side*.058,-.45,.007],[side*.052,-.56,.005]],.004);
     line(pivot,seam,[[side*.057,-.13,-.067],[side*.042,-.18,-.076]],.006);
+    const bootGroup=new THREE.Group();bootGroup.position.y=.30;lower.add(bootGroup);
     // Mid-height hiking boot, shaped toe box, protective rand, heel and tread.
-    ell(pivot,boot,0,-.557,.013,.072,.119,.076);
-    ell(pivot,boot,0,-.625,-.054,.079,.066,.149);
-    ell(pivot,bootTrim,0,-.598,-.084,.063,.036,.098);
-    ell(pivot,rubber,0,-.662,-.06,.081,.032,.151);
-    ell(pivot,rubber,0,-.635,-.166,.075,.039,.044);
+    ell(bootGroup,boot,0,-.557,.013,.072,.119,.076);
+    ell(bootGroup,boot,0,-.625,-.054,.079,.066,.149);
+    ell(bootGroup,bootTrim,0,-.598,-.084,.063,.036,.098);
+    ell(bootGroup,rubber,0,-.662,-.06,.081,.032,.151);
+    ell(bootGroup,rubber,0,-.635,-.166,.075,.039,.044);
     for(let i=0;i<4;i++){
       const z=-.159+i*.058;
-      for(const s of [-1,1])box(pivot,rubber,s*.043,-.69,z,.06,.014,.033);
+      for(const s of [-1,1])box(bootGroup,rubber,s*.043,-.69,z,.06,.014,.033);
       const y=-.577+i*.018;
-      line(pivot,laces,[[-.039,y,-.111+i*.022],[0,y-.006,-.121+i*.022],[.039,y,-.111+i*.022]],.004);
+      line(bootGroup,laces,[[-.039,y,-.111+i*.022],[0,y-.006,-.121+i*.022],[.039,y,-.111+i*.022]],.004);
     }
     return pivot;
   };
   const leftLeg=makeLeg(-1),rightLeg=makeLeg(1);
   // Merge same-material decorations per joint to keep rendering lightweight.
-  for(const g of [fixed,headGroup,leftArm,rightArm,leftLeg,rightLeg])batchAnimalDetail(g);
+  for(const g of [fixed,backpack,headGroup,leftArm,rightArm,leftLeg,rightLeg])batchAnimalDetail(g);
 
   // Lightweight wingsuit membranes: two arm wings and one leg wing, attached to the existing rig.
   const flightGeo=new THREE.BufferGeometry();
@@ -183,7 +190,7 @@ export function createRunnerModel(contactShadowMap: THREE.Texture): RunnerRig {
     leftLeg,
     rightLeg,
     contactShadow,
-    scarfTail,flightSuit,
+    scarfTail,flightSuit,backpack,knees,
   };
 }
 

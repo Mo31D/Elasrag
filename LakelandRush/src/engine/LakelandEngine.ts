@@ -7,6 +7,8 @@ import {ParasailVisual} from './parasailVisual';
 import {createRowBoats,animateBoat,seatAvatar,disposeBoats,type RowBoat} from './rowBoats';
 import {WaterRipples} from './waterRipples';
 import {WaterheadLife} from './waterheadLife';
+import {createIceCream,type PicnicShop} from './leisure';
+import {nearestSeat,seatFront,purchasePose,consumeIce,ICE_SECONDS,type Seat} from '../game/leisure';
 import {cruiseDeck,CRUISE_CAPTAIN,CRUISE_PASSENGER} from '../game/waterheadLife';
 import {AnimalPlayer,sheepActor,type AnimalActor} from './animalPlayer';
 import {animalCameraFollow,ANIMAL_ORBIT_HOLD,ANIMALS,turnTowards} from '../game/animalMotion';
@@ -288,6 +290,10 @@ export class LakelandEngine {
   private waterEffectTimer=0;
   private waterRipples:WaterRipples|null=null;
   private waterheadLife:WaterheadLife|null=null;
+  private leisureSeat:Seat|null=null;
+  private purchase:{shop:PicnicShop;t:number;x:number;z:number;y:number}|null=null;
+  private iceRemaining=0;
+  private ice:ReturnType<typeof createIceCream>|null=null;
   private cruiseRide:{mode:'passenger'|'captain';x:number;z:number;y:number;heading:number;lastYaw:number}|null=null;
   private slideTimer = 0;
   private isGrinding = false;
@@ -782,6 +788,7 @@ export class LakelandEngine {
   public async startRun(route: RouteDefinition, prevRecord?: RouteRecord): Promise<void> {
     if(this.contextLost||this.disposed)throw Error('Graphics context unavailable');
     if(this.routeLoading)return;
+    this.resetLeisure();
     this.routeLoading=true;
     try{
     this.sound.unlock();
@@ -808,7 +815,7 @@ export class LakelandEngine {
 
   public setGameState(next: GameState): void {
     this.gameState = next;
-    if (next === 'title') {this.endParasailing(false);this.exitAnimal(false);this.animalTarget=null;this.inShop = false;this.releaseBoat();this.cruiseRide=null;this.busService?.reset();}
+    if (next === 'title') {this.resetLeisure();this.endParasailing(false);this.exitAnimal(false);this.animalTarget=null;this.inShop = false;this.releaseBoat();this.cruiseRide=null;this.busService?.reset();}
     if (next !== 'playing') {
       this.keysHeld.clear();
       this.virtualSteer = 0;
@@ -843,7 +850,8 @@ export class LakelandEngine {
     this.photoZoom = THREE.MathUtils.clamp(this.photoZoom + deltaZoom, 0.65, 3.2);
   }
 
-  public toggleFreeFlight():void {if(this.parasail)return;
+  public toggleFreeFlight():void {if(this.parasail||this.purchase)return;
+    if(this.leisureSeat)this.standFromSeat();
     if(this.animal){this.animal.toggleFlight();this.pushHudSnapshot();return;}
     if(this.gameState!=='playing'||this.activeRoute.mode!=='freeroam'||this.inShop||this.occupiedBoat||this.busService?.mode)return;
     if(this.cruiseRide){this.cruiseRide=null;this.touchAccelerator=false;}
@@ -853,7 +861,7 @@ export class LakelandEngine {
   }
   public setFlightVertical(value:number):void {this.flightVertical=(this.flying||this.animal?.air||this.animal?.launch)?THREE.MathUtils.clamp(value,-1,1):0;}
   public triggerTouchJump(): void {
-    if(this.animal||this.parasail||this.cruiseRide)return;
+    if(this.animal||this.parasail||this.cruiseRide||this.purchase||this.leisureSeat)return;
     if(this.gameState!=='playing'||this.inShop||this.flying||this.waterMode!=='land'||this.busService?.mode)return;
     this.sound.unlock();
     if(this.activeRoute.mode==='freeroam'){
@@ -945,7 +953,7 @@ export class LakelandEngine {
     return this.rowBoats.filter(b=>Math.hypot(b.x-this.playerX,b.z-this.playerZ)<3.4).sort((a,b)=>Math.hypot(a.x-this.playerX,a.z-this.playerZ)-Math.hypot(b.x-this.playerX,b.z-this.playerZ))[0]??null;
   }
   private releaseBoat():void{this.touchAccelerator=false;if(this.occupiedBoat)this.occupiedBoat.speed=0;this.occupiedBoat=null;this.waterMode='land';this.waterEffectTimer=0;}
-  public interactWater():boolean{if(this.animal||this.parasail)return false;
+  public interactWater():boolean{if(this.purchase||this.leisureSeat||this.animal||this.parasail)return false;
     if(this.gameState!=='playing'||this.activeRoute.mode!=='freeroam'||this.inShop||this.flying)return false;
     if(this.occupiedBoat){
       const exit=boatExit(this.occupiedBoat,(x,z)=>this.boatWaterAt(x,z),this.occupiedBoat.kind);if(!exit){this.setCallout('Move away from the pier to leave the boat');return true;}
@@ -957,7 +965,7 @@ export class LakelandEngine {
     this.playerVy=0;this.exploreJumpCount=0;this.exploreJumpPresses=0;this.coyoteTimer=0;this.isGrounded=false;this.keysHeld.clear();this.virtualSteer=0;this.touchAdvance=0;this.touchAccelerator=false;this.exploreSpeed=0;this.pushHudSnapshot();return true;
   }
   private canBoardCruise():boolean{
-    if(this.cruiseRide||this.animal||this.parasail||this.inShop||this.occupiedBoat||this.busService?.mode||this.flying||this.gameState!=='playing'||this.activeRoute.mode!=='freeroam'||this.playerY>2.2)return false;
+    if(this.purchase||this.leisureSeat||this.cruiseRide||this.animal||this.parasail||this.inShop||this.occupiedBoat||this.busService?.mode||this.flying||this.gameState!=='playing'||this.activeRoute.mode!=='freeroam'||this.playerY>2.2)return false;
     const p=this.waterheadLife?.localAt(this.playerX,this.playerZ);
     return !!p&&Math.abs(p.x)<=7&&p.z>=-23&&p.z<=23;
   }
@@ -1026,7 +1034,7 @@ export class LakelandEngine {
   private allAnimals():AnimalActor[]{return [...(this.waterheadLife?.selectableAnimals()??[]),...(this.pedestrians?.selectableAnimals()??[]),...this.animalSheep];}
   private projectAnimalMarker(pos:THREE.Vector3,target:string){this.camera.updateMatrixWorld(true);if(pos.clone().applyMatrix4(this.camera.matrixWorldInverse).z>=0)return undefined;pos.project(this.camera);if(pos.z<-1||pos.z>1||Math.abs(pos.x)>.94||Math.abs(pos.y)>.92)return undefined;return {x:(pos.x+1)*50,y:(1-pos.y)*50,target};}
   public selectAnimalAt(clientX:number,clientY:number){
-   if(this.cruiseRide||this.parasail||this.gameState!=='playing'||this.activeRoute.mode!=='freeroam'||this.animal||this.inShop||this.flying||this.occupiedBoat||this.busService?.mode)return;
+   if(this.purchase||this.leisureSeat||this.cruiseRide||this.parasail||this.gameState!=='playing'||this.activeRoute.mode!=='freeroam'||this.animal||this.inShop||this.flying||this.occupiedBoat||this.busService?.mode)return;
    const rect=this.renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((clientX-rect.left)/rect.width*2-1,1-(clientY-rect.top)/rect.height*2),this.camera);
    const candidates=this.allAnimals().filter(a=>a.root.visible&&Math.hypot(a.root.position.x-this.playerX,a.root.position.z-this.playerZ)<=14);
    let best:AnimalActor|null=null,dist=Infinity;for(const a of candidates){a.root.updateMatrixWorld(true);const hit=ray.intersectObject(a.root,true)[0];if(hit&&hit.distance<dist){let blocked=false;for(let t=.4;t<hit.distance-.25;t+=.4){const q=ray.ray.at(t,new THREE.Vector3());if(this.solidTop(q.x,q.z,.08)>q.y){blocked=true;break;}}if(!blocked){dist=hit.distance;best=a;}}}
@@ -1052,7 +1060,7 @@ export class LakelandEngine {
    }
   }
   private enterAnimal(){
-   const a=this.animalTarget;if(this.cruiseRide||!a||this.animal||!a.root.visible||this.gameState!=='playing'||this.activeRoute.mode!=='freeroam'||this.inShop||this.flying||this.occupiedBoat||this.busService?.mode||Math.hypot(a.root.position.x-this.playerX,a.root.position.z-this.playerZ)>14){this.animalTarget=null;return false;}
+   const a=this.animalTarget;if(this.purchase||this.leisureSeat||this.cruiseRide||!a||this.animal||!a.root.visible||this.gameState!=='playing'||this.activeRoute.mode!=='freeroam'||this.inShop||this.flying||this.occupiedBoat||this.busService?.mode||Math.hypot(a.root.position.x-this.playerX,a.root.position.z-this.playerZ)>14){this.animalTarget=null;return false;}
    this.humanReturn={x:this.playerX,y:this.playerY,z:this.playerZ,yaw:this.playerHeading,water:this.waterMode};
    this.animal=new AnimalPlayer(a,{wet:(x,z)=>this.region.isInWater(x,z)&&this.deckHeightAt(x,z)===-Infinity,floor:(x,z)=>Math.max(.45,this.walkSurface(x,z),this.deckHeightAt(x,z)),solid:(x,z,r)=>this.solidTop(x,z,r),blocked:(x,z,y,r)=>Number.isFinite(this.solidTop(x,z,r))&&this.solidTop(x,z,r)>y+.05||!!this.busService?.blocks(x,z,y)||!!this.waterheadLife?.contains(x,z)&&y<11,ripple:(x,z,r)=>this.waterRipples?.emit(x,z,r)});
    this.animalTarget=null;this.runner.root.visible=false;this.keysHeld.clear();this.virtualSteer=0;this.touchAdvance=0;this.flightVertical=0;this.exploreFirst=false;this.explorePitch=0;this.exploreYaw=this.animal.yaw;this.animalLookHeld=false;this.animalLookHold=0;this.animalInputBearing=null;this.animalCameraDistance=3.2;this.updateAnimal(0);this.setCallout('Playing as '+this.animal.p.label);this.pushHudSnapshot();return true;
@@ -1083,7 +1091,7 @@ export class LakelandEngine {
    this.camera.lookAt(a.x+fx*(a.air?1.5:.55),a.y+eye*.75+Math.tan(pitch)*.7,a.z+fz*(a.air?1.5:.55));
    void this.updateChunkStreaming(a.x,a.z,false);this.hudThrottleTimer+=dt;if(this.hudThrottleTimer>=.08){this.hudThrottleTimer=0;this.pushHudSnapshot();}
   }
-  private canSwitchCharacter(){return !this.cruiseRide&&!this.parasail&&!this.animal&&this.gameState==='playing'&&this.activeRoute.mode==='freeroam'&&!this.flying&&!this.inShop&&!this.occupiedBoat&&!this.busService?.mode&&this.waterMode==='land'&&this.isGrounded&&!!this.pedestrians?.attendant.canSwitch(this.playerX,this.playerZ,this.playerY);}
+  private canSwitchCharacter(){return !this.purchase&&!this.leisureSeat&&!this.cruiseRide&&!this.parasail&&!this.animal&&this.gameState==='playing'&&this.activeRoute.mode==='freeroam'&&!this.flying&&!this.inShop&&!this.occupiedBoat&&!this.busService?.mode&&this.waterMode==='land'&&this.isGrounded&&!!this.pedestrians?.attendant.canSwitch(this.playerX,this.playerZ,this.playerY);}
   private characterSwitchMarker(){
    if(this.animalTarget&&!this.animal){const a=this.animalTarget;if(!a.root.visible||Math.hypot(a.root.position.x-this.playerX,a.root.position.z-this.playerZ)>14){this.animalTarget=null;return undefined;}const pos=a.root.position.clone();pos.y+=ANIMALS[a.kind].eye+.35;return this.projectAnimalMarker(pos,ANIMALS[a.kind].label);}
    if(!this.canSwitchCharacter()||!this.pedestrians)return undefined;
@@ -1109,7 +1117,7 @@ export class LakelandEngine {
    this.keysHeld.clear();this.virtualSteer=0;this.touchAdvance=0;this.touchAccelerator=false;this.playerVy=0;this.exploreSpeed=0;
    this.exploreFirst=false;this.setCallout(this.attendantSelected?'Playing as the boat attendant':'Playing as Rowan');this.pushHudSnapshot();return true;
   }
-  private canTalkAttendant(){return !this.cruiseRide&&!this.parasail&&!this.animal&&this.gameState==='playing'&&this.activeRoute.mode==='freeroam'&&!this.flying&&!this.inShop&&!this.occupiedBoat&&!this.busService?.mode&&this.waterMode==='land'&&!!this.pedestrians?.attendant.canTalk(this.playerX,this.playerZ,this.playerY);}
+  private canTalkAttendant(){return !this.purchase&&!this.leisureSeat&&!this.cruiseRide&&!this.parasail&&!this.animal&&this.gameState==='playing'&&this.activeRoute.mode==='freeroam'&&!this.flying&&!this.inShop&&!this.occupiedBoat&&!this.busService?.mode&&this.waterMode==='land'&&!!this.pedestrians?.attendant.canTalk(this.playerX,this.playerZ,this.playerY);}
   public talkAttendant(){if(!this.canTalkAttendant()||!this.pedestrians)return false;this.setCallout(this.pedestrians.attendant.talk());this.calloutTimer=6;this.pushHudSnapshot();return true;}
   public startParasailing():boolean{
     if(!this.canTalkAttendant()||this.attendantSelected||!this.pedestrians)return false;
@@ -1158,7 +1166,7 @@ export class LakelandEngine {
     this.hudThrottleTimer+=dt;if(this.hudThrottleTimer>=.08){this.hudThrottleTimer=0;this.pushHudSnapshot();}
   }
   private canBoardBus(){return !this.cruiseRide&&!this.parasail&&!this.animal&&!this.busService?.mode&&!this.flying&&!this.inShop&&!this.occupiedBoat&&this.waterMode==='land'&&this.activeRoute.mode==='freeroam'&&!!this.busService?.nearby(this.playerX,this.playerZ,this.playerY);}
-  public interactBus():boolean{if(this.animal||this.parasail)return false;
+  public interactBus():boolean{if(this.purchase||this.leisureSeat||this.animal||this.parasail)return false;
     const bus=this.busService;if(!bus||this.gameState!=='playing'||this.activeRoute.mode!=='freeroam')return false;
     if(bus.mode){const q=bus.leave();if(!q){this.setCallout('Stop the bus before leaving');return true;}this.playerX=q.x;this.playerZ=q.z;this.playerY=Math.max(.45,this.walkSurface(q.x,q.z))+.04;this.setCallout('Left bus');}
     else{if(!this.canBoardBus()||!bus.board(this.playerX,this.playerZ,this.playerY))return false;this.exploreFirst=false;this.explorePitch=0;this.exploreYaw=bus.seat!.yaw;this.setCallout('599 · Upper deck passenger');}
@@ -1180,7 +1188,7 @@ export class LakelandEngine {
   }
 
   public toggleShop(): void {
-    if(this.animal)return;
+    if(this.purchase||this.leisureSeat||this.animal)return;
     if (this.gameState !== 'playing' || (!this.inShop && !this.nearShopDoor())) return;
     if (this.inShop) {
       this.inShop = false;
@@ -1731,7 +1739,33 @@ export class LakelandEngine {
     void dt;
   }
 
+  private leisureAvailable(){return this.gameState==='playing'&&this.activeRoute.mode==='freeroam'&&!this.attendantSelected&&!this.animal&&!this.parasail&&!this.cruiseRide&&!this.busService?.mode&&!this.occupiedBoat&&!this.inShop&&!this.flying&&this.waterMode==='land'&&this.isGrounded;}
+  private nearbyPicnic(){if(!this.leisureAvailable()||this.purchase||this.leisureSeat||this.iceRemaining>0)return null;const shop=this.loadedChunks.get('0_-1')?.picnic;if(!shop)return null;const p=shop.frame.local(this.playerX,this.playerZ);return Math.abs(p.u-shop.frame.width/2)<1.25&&p.d<-.35&&p.d>-3.9&&Math.abs(this.playerY-shop.base)<1?shop:null;}
+  private nearbySeat(){if(!this.leisureAvailable()||this.purchase||this.leisureSeat)return undefined;return nearestSeat([...this.loadedChunks.values()].flatMap(c=>c.seats),this.playerX,this.playerZ,this.playerY);}
+  public leisureAction(action:'buy'|'sit'|'stand'){
+   if(action==='stand'){this.standFromSeat();return;}
+   if(action==='buy'){const shop=this.nearbyPicnic();if(!shop)return;this.purchase={shop,t:0,x:this.playerX,y:this.playerY,z:this.playerZ};this.exploreFirst=false;this.explorePitch=0;}
+   else{const seat=this.nearbySeat();if(!seat)return;this.leisureSeat=seat;this.playerX=seat.x;this.playerZ=seat.z;this.playerY=seat.ground;this.playerHeading=this.exploreYaw=seat.yaw;this.exploreFirst=false;this.explorePitch=0;this.runner.root.add(this.runner.backpack);this.runner.backpack.position.set(.30,.12,-.70);this.runner.backpack.rotation.set(0,Math.PI,0);this.runner.scarfTail.visible=false;}
+   this.onWindowBlur();this.playerVy=0;this.exploreSpeed=0;this.pushHudSnapshot();
+  }
+  private restoreBackpack(){if(!this.runner)return;this.runner.bodyPivot.add(this.runner.backpack);this.runner.backpack.position.set(0,0,0);this.runner.backpack.rotation.set(0,0,0);this.runner.scarfTail.visible=!this.attendantSelected;for(const k of this.runner.knees)k.rotation.set(0,0,0);}
+  private standFromSeat(){const seat=this.leisureSeat;if(!seat)return;const p=seatFront(seat);this.leisureSeat=null;this.playerX=p.x;this.playerZ=p.z;this.playerY=Math.max(.45,this.walkSurface(p.x,p.z))+.025;this.restoreBackpack();this.onWindowBlur();this.pushHudSnapshot();}
+  private resetLeisure(){this.purchase?.shop.setDoor(0);this.purchase=null;this.leisureSeat=null;this.iceRemaining=0;if(this.ice)this.ice.root.visible=false;this.restoreBackpack();}
+  private icePose(allow=false){const visible=this.iceRemaining>0&&(allow||this.leisureAvailable())&&!this.attendantSelected;if(!visible){if(this.ice)this.ice.root.visible=false;return;}this.ice??=createIceCream();if(this.ice.root.parent!==this.runner.rightArm)this.runner.rightArm.add(this.ice.root);this.ice.root.visible=true;this.ice.root.position.set(0,-.46,-.04);
+   const lick=Math.pow(Math.max(0,Math.sin(this.elapsedTime*1.8)),12);this.runner.rightArm.rotation.set(1.10+.52*lick,0,-.25-.25*lick);this.ice.root.quaternion.copy(this.runner.rightArm.quaternion).invert();this.ice.scoop.scale.setScalar(Math.max(.06,this.iceRemaining/ICE_SECONDS)**.55);this.ice.scoop.position.y=.095+.037*this.ice.scoop.scale.x;}
+  private updateLeisure(dt:number){
+   if(this.purchase){const p=this.purchase;p.t+=dt;const pose=purchasePose(Math.max(0,p.t-.8)),shop=p.shop,at=shop.frame.at(shop.frame.width/2,pose.depth),approach=Math.min(1,p.t/.8);this.playerX=THREE.MathUtils.lerp(p.x,at.x,approach);this.playerZ=THREE.MathUtils.lerp(p.z,at.z,approach);this.playerY=THREE.MathUtils.lerp(p.y,shop.base+.10,approach);this.playerHeading=shop.frame.yaw+(pose.leaving?Math.PI:0);this.exploreYaw=this.playerHeading;shop.setDoor(pose.door);
+    const moving=p.t<2.8||pose.leaving&&!pose.done;this.stridePhase+=dt*(moving?5:0);this.runner.root.position.set(this.playerX,this.playerY,this.playerZ);this.runner.root.rotation.set(0,this.playerHeading,0);animateRunnerRig(this.runner,{stridePhase:this.stridePhase,speedMps:moving?1.2:0,isAirborne:false,isSliding:false,isGrinding:false,steerTilt:0,squashY:1,time:this.elapsedTime,dt,waterMode:'land'});
+    if(pose.hasIce){this.iceRemaining=ICE_SECONDS;this.icePose(true);}
+    if(pose.done){this.purchase=null;shop.setDoor(0);this.playerY=Math.max(.45,this.walkSurface(this.playerX,this.playerZ))+.025;this.onWindowBlur();this.setCallout('Ice cream');}
+   }else if(this.leisureSeat){const seat=this.leisureSeat,r=this.runner;r.root.position.set(seat.x,seat.ground,seat.z);r.root.rotation.set(0,seat.yaw,0);r.bodyPivot.position.y=seat.height+.19;r.bodyPivot.rotation.set(0,0,0);r.bodyPivot.scale.setScalar(1);r.flightSuit.visible=false;for(const leg of [r.leftLeg,r.rightLeg])leg.rotation.set(1.50,0,0);for(const k of r.knees)k.rotation.set(-1.50,0,0);r.leftArm.rotation.set(.65,0,-.09);r.rightArm.rotation.set(.65,0,.09);r.headGroup.rotation.set(0,0,0);this.icePose(true);}
+   this.exploreSpeed=0;this.runner.root.visible=true;this.sound.setGameplayState(true,0,false);this.updateChaseCamera(dt,0);this.hudThrottleTimer+=dt;if(this.hudThrottleTimer>=.08){this.hudThrottleTimer=0;this.pushHudSnapshot();}
+  }
   private updatePlaying(dt: number): void {
+    if(this.iceRemaining>0&&!this.purchase)this.iceRemaining=consumeIce(this.iceRemaining,dt);
+    if(this.iceRemaining===0&&this.ice)this.ice.root.visible=false;
+    if(this.purchase||this.leisureSeat){this.updateLeisure(dt);return;}
+    if(this.ice)this.ice.root.visible=false;
     if(this.animal){this.updateAnimal(dt);return;}
     this.runner.root.visible = true;
     this.runElapsedSec += dt;
@@ -2012,6 +2046,7 @@ export class LakelandEngine {
       }
       this.runner.bodyPivot.position.y+=lift;
     }
+    this.icePose();
     let shore=0;
     for(const r of [8,20,40])if([[r,0],[-r,0],[0,r],[0,-r]].some(([x,z])=>this.region.isInWater(this.playerX+x,this.playerZ+z))){shore=1-r/55;break;}
     this.sound.setShoreFactor(shore);
@@ -2316,6 +2351,7 @@ export class LakelandEngine {
       explorePace: this.explorePace,
       flying:this.animal?this.animal.air:this.flying,
       animal:this.animal?{kind:this.animal.actor.kind,label:this.animal.p.label,energy:this.animal.p.energy?this.animal.energy/this.animal.p.energy:0,canFly:!!this.animal.p.fly,launch:this.animal.launch,landing:this.animal.landing,feeding:this.animal.feeding,wet:this.animal.wet}:undefined,
+      leisureMode:this.purchase?'buying':this.leisureSeat?'seated':undefined,canBuyIce:!!this.nearbyPicnic(),canSit:!!this.nearbySeat(),iceRemaining:this.iceRemaining,
       cruiseMode:this.cruiseRide?.mode,canBoardCruise:this.canBoardCruise(),cruiseSpeedKmh:Math.abs(this.waterheadLife?.cruiseMotion?.speed??0)*3.6,
       waterMode:this.waterMode,fastSwim:this.fastSwim,accelerating:!!(this.occupiedBoat||this.busService?.mode==='driver'||this.cruiseRide?.mode==='captain')&&this.accelerating(),canBoardBoat:!!this.nearbyBoat(),boatKind:(this.occupiedBoat??this.nearbyBoat())?.kind,busMode:this.busService?.mode??undefined,canBoardBus:this.canBoardBus(),canDriveBus:this.busService?.canDrive,
       cleanExploreMode: !this.exploreLabels,
@@ -2355,6 +2391,10 @@ export class LakelandEngine {
     this.sound.unlock();
 
     if (this.activeRoute.mode === 'freeroam') {
+      if(this.purchase)return;
+      if(this.leisureSeat){if(firstPress&&['KeyE','Space','KeyW','ArrowUp'].includes(e.code))this.standFromSeat();return;}
+      if(firstPress&&e.code==='KeyE'&&this.nearbyPicnic()){this.leisureAction('buy');return;}
+      if(firstPress&&e.code==='KeyE'&&this.nearbySeat()){this.leisureAction('sit');return;}
       if(this.parasail){if(firstPress&&(e.code==='KeyT'||e.code==='KeyE'))this.returnParasailing();if(firstPress&&e.code==='KeyV')this.toggleExploreView();if(firstPress&&e.code==='KeyC')this.recenterExploreCamera();return;}
       if(this.cruiseRide){if(firstPress&&e.code==='KeyF')this.toggleFreeFlight();if(firstPress&&e.code==='KeyE')this.cruiseAction('leave');if(firstPress&&e.code==='KeyG')this.cruiseAction(this.cruiseRide.mode==='captain'?'passenger':'captain');if(firstPress&&e.code==='KeyV')this.toggleExploreView();return;}
       if(firstPress&&e.code==='KeyT'){this.startParasailing();return;}
@@ -2472,6 +2512,7 @@ export class LakelandEngine {
 
   public dispose(): void {
     if(this.disposed)return;
+    this.resetLeisure();this.ice?.dispose();this.ice=null;
     this.disposed = true;
     this.cancelFrame();clearTimeout(this.recoveryTimer);
     this.region.dispose();
