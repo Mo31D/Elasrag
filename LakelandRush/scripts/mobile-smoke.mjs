@@ -122,6 +122,29 @@ try{
    console.log('STAND_WALL_MS',Date.now()-standStart);
    console.log('PASS: picnic purchase, ice cream, seat and backpack lifecycle');
  }
+ // Dedicated 3D guide smoke check: actual connected route, one renderer, return.
+ if(process.env.CRUISE_SMOKE==='1'){
+   await page.goto('http://127.0.0.1:4173/LakelandRush/?safe=1',{waitUntil:'domcontentloaded'});
+   await page.getByRole('button',{name:'Explore freely',exact:true}).click({timeout:150000});
+   await page.getByRole('button',{name:'Open 3D guide'}).click();
+   await page.getByTestId('guide-overlay').waitFor();
+   await page.getByRole('button',{name:'Choose starting point'}).click();
+   await page.getByRole('textbox',{name:'Search places'}).fill('Lakeside Picnic');
+   await page.getByRole('button',{name:'Lakeside Picnic',exact:true}).click();
+   await page.getByRole('button',{name:'Choose destination'}).click();
+   await page.getByRole('textbox',{name:'Search places'}).fill('Bridge House');
+   await page.getByRole('button',{name:'Bridge House',exact:true}).click();
+   await page.getByTestId('guide-distance').waitFor({timeout:60000});
+   assert.equal(await page.getByTestId('world-renderer').count(),1);
+   await page.screenshot({path:dir+'/guide-route.png'});
+   await page.getByRole('button',{name:'Preview journey'}).click();
+   await page.getByRole('button',{name:'Pause journey preview'}).waitFor();
+   await page.getByRole('button',{name:'Pause journey preview'}).click();
+   await page.getByRole('button',{name:'Close guide'}).click();
+   await page.getByTestId('floating-joystick').waitFor({timeout:60000});
+   assert.deepEqual(errors,[],'no uncaught errors in 3D guide');
+   console.log('PASS: connected route in same WebGL context, preview and return to player');
+ }
  // Dedicated photographic viewpoints ensure the correct custom landmark really loads
  // in the full streamed world, not just in the geometry unit tests.
  if(process.env.CRUISE_SMOKE==='1'){

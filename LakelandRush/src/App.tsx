@@ -7,6 +7,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {findArrival,travelKeys,type MapTarget} from './geo/mapTravel';
 import type {WorldChunkData} from './types/game';
 import { GameHUD } from './components/GameHUD';
+import {GuideOverlay} from './components/GuideOverlay';
+import {readGuideShare} from './geo/guideRouting';
 import { InteractiveMapModal } from './components/InteractiveMapModal';
 import { PauseAndPhotoModal } from './components/PauseAndPhotoModal';
 import { ResultsModal } from './components/ResultsModal';
@@ -99,6 +101,9 @@ export default function App() {
   const [lastResult, setLastResult] = useState<RunResult | null>(null);
 
   const [showMapModal, setShowMapModal] = useState(false);
+  const [showGuide,setShowGuide]=useState(false);
+  const [guideClosing,setGuideClosing]=useState(false);
+  const [guideInitial,setGuideInitial]=useState(()=>readGuideShare(window.location.href));
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showTutorialModal, setShowTutorialModal] = useState(false);
   const [isPhotoMode, setIsPhotoMode] = useState(false);
@@ -184,7 +189,7 @@ export default function App() {
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
       }
-      setShowMapModal(false);
+      setShowMapModal(false);setShowGuide(false);
       setShowSettingsModal(false);
       setShowTutorialModal(false);
       setIsPhotoMode(false);
@@ -192,10 +197,11 @@ export default function App() {
       setSelectedRoute(route);
       try{await engineRef.current.startRun(route,saveDataRef.current.records[route.id]);
         document.body.dataset.state='playing';setGameState('playing');
+        if(route.mode==='freeroam'&&guideInitial&&engineRef.current.openGuide())setShowGuide(true);
       }catch(e){setEngineError(e instanceof Error?e.message:String(e));}
       finally{routeLoadingRef.current=false;setRouteLoading(false);}
     },
-    [isReady],
+    [isReady,guideInitial],
   );
 
   const handleStartCurrentRun = useCallback(() => {
@@ -246,6 +252,8 @@ export default function App() {
     finally{if(request===travelRequest.current)setTravelBusy(false);}
   },[startRouteRun,isReady]);
 
+  const closeGuide=useCallback(async(keep=false)=>{if(guideClosing)return;setGuideClosing(true);try{await engineRef.current?.closeGuide(keep);}finally{setShowGuide(false);setGuideClosing(false);setGuideInitial(null);}},[guideClosing]);
+  const openGuide=()=>{if(engineRef.current?.openGuide())setShowGuide(true);};
   const openTravelMap = () => {
     mapResume.current = gameState === 'playing';
     if (mapResume.current) handlePause();
@@ -285,6 +293,7 @@ export default function App() {
   // Global keyboard shortcuts (Title start, Pause, Restart, Mute)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if(showGuide){if(e.code==='Escape'){e.preventDefault();void closeGuide(false);}return;}
       const anyModal = showMapModal || showSettingsModal || showTutorialModal;
       if (anyModal) {
         if (e.code === 'Escape') {
@@ -322,7 +331,7 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
-    closeTravelMap,
+    closeTravelMap,closeGuide,showGuide,
     handlePause,
     handleResume,
     handleStartCurrentRun,
@@ -334,10 +343,10 @@ export default function App() {
 
   useEffect(()=>{
     const clearLook=()=>{const pointer=lookPointer.current;lookPointer.current=null;engineRef.current?.setAnimalLookHeld(false);const mount=mountRef.current;if(pointer&&mount?.hasPointerCapture(pointer.id))mount.releasePointerCapture(pointer.id);};
-    if(gameState!=='playing'||showMapModal||showSettingsModal||showTutorialModal)clearLook();
+    if(gameState!=='playing'||showGuide||showMapModal||showSettingsModal||showTutorialModal)clearLook();
     window.addEventListener('blur',clearLook);document.addEventListener('visibilitychange',clearLook);
     return()=>{window.removeEventListener('blur',clearLook);document.removeEventListener('visibilitychange',clearLook);};
-  },[gameState,showMapModal,showSettingsModal,showTutorialModal]);
+  },[gameState,showGuide,showMapModal,showSettingsModal,showTutorialModal]);
   return (
     <div className="relative w-full h-full overflow-hidden bg-slate-950">
       {/* Isolated WebGL Viewport */}
@@ -346,14 +355,14 @@ export default function App() {
         data-testid="game-canvas-mount"
         className="fixed inset-0 h-full w-full touch-none"
         onPointerDown={event => {
-          if (gameState !== 'playing' || showMapModal || showSettingsModal || showTutorialModal || selectedRoute.mode !== 'freeroam' || lookPointer.current || (event.pointerType==='mouse'&&event.button!==0)) return;
+          if (gameState !== 'playing' || showGuide || showMapModal || showSettingsModal || showTutorialModal || selectedRoute.mode !== 'freeroam' || lookPointer.current || (event.pointerType==='mouse'&&event.button!==0)) return;
           event.currentTarget.setPointerCapture(event.pointerId);
           engineRef.current?.setAnimalLookHeld(true);
           lookPointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY,startX:event.clientX,startY:event.clientY,moved:false };
         }}
         onPointerMove={event => {
           const pointer = lookPointer.current;
-          if (gameState !== 'playing' || showMapModal || showSettingsModal || showTutorialModal || pointer?.id !== event.pointerId) return;
+          if (gameState !== 'playing' || showGuide || showMapModal || showSettingsModal || showTutorialModal || pointer?.id !== event.pointerId) return;
           if(Math.hypot(event.clientX-pointer.startX,event.clientY-pointer.startY)>9)pointer.moved=true;
           engineRef.current?.rotateExploreView(event.clientX - pointer.x, event.clientY - pointer.y);
           pointer.x = event.clientX;
@@ -403,10 +412,10 @@ export default function App() {
       )}
 
       {/* Active Gameplay HUD */}
-      {gameState === 'playing' && (
+      {gameState === 'playing' && !showGuide && (
         <GameHUD
           hud={hud}
-          waypoint={waypoint} onClearWaypoint={()=>setWaypoint(null)}
+          waypoint={waypoint} onClearWaypoint={()=>{setWaypoint(null);engineRef.current?.clearGuideLine();}}
           route={selectedRoute}
           lakeData={engineRef.current?.getLakeData() ?? null}
           muted={settings.muted}
@@ -435,6 +444,8 @@ export default function App() {
           onFlightVertical={value=>engineRef.current?.setFlightVertical(value)}
           onTouchSlide={() => engineRef.current?.triggerTouchSlide()}
           onOpenMap={openTravelMap}
+          onOpenGuide={openGuide}
+          onFlightBoost={n=>engineRef.current?.setFlightBoost(n)}
           onTouchAdvance={value => engineRef.current?.setTouchAdvance(value)}
           onExploreHere={() => {
             const route=LAKELAND_ROUTES.find(r=>r.mode==='freeroam');
@@ -451,6 +462,8 @@ export default function App() {
         />
       )}
 
+      {showGuide&&engineRef.current&&<GuideOverlay engine={engineRef.current} player={{id:'player',name:'Current location',x:hud.playerX,z:hud.playerZ}} initial={guideInitial} onClose={keep=>void closeGuide(keep)} onFollow={target=>{setWaypoint(target);void closeGuide(true);}}/>}
+      {guideClosing&&<div className="fixed inset-0 z-40 bg-slate-950/70 flex items-center justify-center text-white">Returning to your location…</div>}
       {/* Pause & Photo Mode Modal */}
       {gameState === 'paused' && !showSettingsModal && !showMapModal && (
         <PauseAndPhotoModal

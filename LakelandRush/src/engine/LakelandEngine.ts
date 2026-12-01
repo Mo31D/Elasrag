@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {createGuideView,guideFit,guideCamera,buildGuideLine,type GuideView} from './guideWorld';
+import type {GuideRoute,GuidePoint} from '../geo/guideRouting';
 import { cameraRelative, smoothAngle, slideMove, sweepMove, paceSpeed, EXPLORE_JUMP_VELOCITY, secondJumpVelocity, advanceExploreJump, flightHeight, type ExplorePace } from '../game/exploreControls';
 import {surfaceMode,stepBoat,boatExit,boatContains,boatSeatHeight,type WaterMode} from '../game/waterNavigation';
 import {driveThrottle,swimSpeed} from '../game/propulsion';
@@ -229,6 +231,10 @@ export class LakelandEngine {
   private lastStreamingCheck=-Infinity;
   private lastDecorUpdate=-Infinity;
   private streamCenter: [number,number]=[0,0];
+  private guide:GuideView|null=null;
+  private guideLine:ReturnType<typeof buildGuideLine>|null=null;
+  private guideReturning=false;
+  private flightBoost=1;
   private chunkRadius(){return this.safeGraphics||this.mobileDevice||this.settings.graphics==='low'?1:2;}
   private disposed = false;
   private resizeObserver: ResizeObserver | null = null;
@@ -755,7 +761,7 @@ export class LakelandEngine {
 
   private updateSunAnchor(){
     if(!this.sunLight)return;
-    const target:[number,number,number]=[this.playerX,this.playerY,this.playerZ];
+    const target:[number,number,number]=this.guide?[this.guide.x,this.region.getTerrainHeight(this.guide.x,this.guide.z),this.guide.z]:[this.playerX,this.playerY,this.playerZ];
     this.sunLight.target.position.set(...target);
     this.sunLight.position.set(...anchoredSun(target,this.sunOffset));
     this.sunLight.target.updateMatrixWorld();
@@ -796,7 +802,7 @@ export class LakelandEngine {
   public async startRun(route: RouteDefinition, prevRecord?: RouteRecord): Promise<void> {
     if(this.contextLost||this.disposed)throw Error('Graphics context unavailable');
     if(this.routeLoading)return;
-    this.resetLeisure();
+    this.resetLeisure();this.clearGuideLine();this.guide=null;this.flightBoost=1;
     this.routeLoading=true;
     try{
     this.sound.unlock();
@@ -871,7 +877,7 @@ export class LakelandEngine {
     if(this.animal){this.animal.toggleFlight();this.pushHudSnapshot();return;}
     if(this.gameState!=='playing'||this.activeRoute.mode!=='freeroam'||this.inShop||this.occupiedBoat||this.busService?.mode)return;
     if(this.cruiseRide){this.cruiseRide=null;this.touchAccelerator=false;}
-    this.waterMode='land';this.touchAccelerator=false;this.flying=!this.flying;this.flightVertical=0;this.playerVy=0;this.exploreJumpPresses=0;this.exploreJumpCount=0;this.coyoteTimer=0;this.isGrounded=false;
+    this.waterMode='land';this.touchAccelerator=false;this.flying=!this.flying;if(!this.flying)this.flightBoost=1;this.flightVertical=0;this.playerVy=0;this.exploreJumpPresses=0;this.exploreJumpCount=0;this.coyoteTimer=0;this.isGrounded=false;
     if(this.flying){this.exploreFirst=false;this.explorePitch=0;this.exploreYaw=this.playerHeading;this.playerY=Math.max(this.playerY+2,this.walkSurface(this.playerX,this.playerZ)+3,this.solidTop(this.playerX,this.playerZ,FLIGHT_RADIUS)+1.25);}
     this.setCallout(this.flying?'Free flight':'Landing');this.pushHudSnapshot();
   }
@@ -1655,6 +1661,8 @@ export class LakelandEngine {
     }
 
     this.adaptGraphics(rawDt);
+    if(this.guide){this.renderGuideFrame(Math.min(rawDt,.12));this.scheduleNextFrame();return;}
+    if(this.guideReturning){this.scheduleNextFrame();return;}
     this.elapsedTime += dt;
     this.materials.waterUniforms.uTime.value = this.elapsedTime;
     if(this.cruiseRide?.mode!=='captain')this.waterheadLife?.advanceCruiser(dt,this.playerX,this.playerZ,undefined,this.cruiseClear);
@@ -1753,6 +1761,46 @@ export class LakelandEngine {
     this.scheduleNextFrame();
   }
 
+  public openGuide():boolean{
+    if(this.disposed||this.contextLost||this.guideReturning||this.gameState!=='playing'||this.activeRoute.mode!=='freeroam'||this.inShop||this.purchase||this.parasail||this.cruiseRide||this.occupiedBoat||this.busService?.mode||this.animal)return false;
+    this.onWindowBlur();this.guide=createGuideView(this.playerX,this.playerZ);this.sound.setGameplayState(false,0,false);
+    if(this.guideLine)this.guide.route=this.guideLine.compiled;
+    return true;
+  }
+  public async closeGuide(keepRoute=false){
+    if(!this.guide)return;this.guideReturning=true;this.guide=null;if(!keepRoute)this.clearGuideLine();
+    this.camera.up.set(0,1,0);delete this.renderer.domElement.dataset.guideActive;this.onWindowBlur();
+    try{await this.updateChunkStreaming(this.playerX,this.playerZ,true);this.updateChaseCamera(.1,0);}
+    finally{this.guideReturning=false;}
+  }
+  public clearGuideLine(){this.guideLine?.dispose();this.guideLine=null;if(this.guide){this.guide.route=null;this.guide.playing=false;this.guide.distance=0;}}
+  public setGuideRoute(route:GuideRoute){if(!this.guide)return;this.clearGuideLine();this.guideLine=buildGuideLine(route,(x,z)=>this.region.getTerrainHeight(x,z));this.scene.add(this.guideLine.group);this.guide.route=this.guideLine.compiled;guideFit(this.guide,route.points,this.camera.aspect);}
+  public guideZoom(factor:number){if(this.guide)this.guide.height=THREE.MathUtils.clamp(this.guide.height*factor,22,900);}
+  public guidePan(dx:number,dy:number){const v=this.guide;if(!v)return;v.playing=false;const scale=v.height*1.05/Math.max(240,this.container.clientHeight),c=Math.cos(v.yaw),s=Math.sin(v.yaw);v.x=THREE.MathUtils.clamp(v.x+(-dx*c-dy*s)*scale,-3200,4800);v.z=THREE.MathUtils.clamp(v.z+(dx*s-dy*c)*scale,-2500,17200);}
+  public guideRotate(delta:number){if(this.guide)this.guide.yaw+=delta;}
+  public guideTop(top:boolean){if(this.guide)this.guide.top=top;}
+  public guideCenter(){if(this.guide){this.guide.playing=false;this.guide.x=this.playerX;this.guide.z=this.playerZ;this.guide.height=115;this.guide.yaw=0;}}
+  public guideFocus(point:GuidePoint){if(this.guide){this.guide.playing=false;[this.guide.x,this.guide.z]=point;this.guide.height=110;}}
+  public guideFitRoute(){if(this.guide?.route)guideFit(this.guide,this.guide.route.points,this.camera.aspect);}
+  public guidePreview(play:boolean){const v=this.guide;if(!v?.route)return;if(play){if(v.distance>=v.route.totalLength)v.distance=0;v.height=60;v.top=false;}v.playing=play;}
+  public guideSeek(fraction:number){const v=this.guide;if(!v?.route)return;v.distance=THREE.MathUtils.clamp(fraction,0,1)*v.route.totalLength;const p=sampleCompiledRoute(v.route,v.distance);v.x=p.x;v.z=p.z;}
+  public guideSpeed(speed:number){if(this.guide)this.guide.speed=THREE.MathUtils.clamp(speed,8,80);}
+  public guideStatus(){const v=this.guide;return v?{height:Math.round(v.height),playing:v.playing,progress:v.route?v.distance/Math.max(1,v.route.totalLength):0,top:v.top}:null;}
+  public guidePick(clientX:number,clientY:number):GuidePoint|null{
+    if(!this.guide)return null;const rect=this.renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((clientX-rect.left)/rect.width*2-1,1-(clientY-rect.top)/rect.height*2),this.camera);
+    if(ray.ray.direction.y>-.02)return null;let y=this.region.getTerrainHeight(this.guide.x,this.guide.z),p=new THREE.Vector3();
+    for(let i=0;i<5;i++){const t=(y-ray.ray.origin.y)/ray.ray.direction.y;if(t<0||t>2500)return null;ray.ray.at(t,p);y=this.region.getTerrainHeight(p.x,p.z);}
+    return Number.isFinite(p.x)&&Number.isFinite(p.z)?[p.x,p.z]:null;
+  }
+  public setFlightBoost(mult:number){this.flightBoost=[1,2,4].includes(mult)?mult:1;this.pushHudSnapshot();}
+  private renderGuideFrame(dt:number){
+    const v=this.guide;if(!v||this.renderer.getContext().isContextLost())return;
+    guideCamera(this.camera,v,(x,z)=>this.region.getTerrainHeight(x,z),dt);
+    this.updateSunAnchor();this.atmosphere?.dome.position.copy(this.camera.position);
+    void this.updateChunkStreaming(v.x,v.z,false);
+    for(const chunk of this.loadedChunks.values())chunk.updateSignage(this.camera.position.x,this.camera.position.z,false,this.camera.position.y);
+    this.renderer.domElement.dataset.guideActive='true';this.renderer.render(this.scene,this.camera);
+  }
   private updateTitleFlyover(dt: number): void {
     const start = sampleCompiledRoute(this.compiledRoute, 140);
     const angle = this.elapsedTime * 0.14;
@@ -1948,7 +1996,7 @@ export class LakelandEngine {
     const roaming = this.activeRoute.mode === 'freeroam';
     if (!roaming) this.scoring = tickScoring(this.scoring, dt, this.isGrinding);
     const throttle = roaming ? this.exploreThrottle() : 0;
-    const maxExploreSpeed=paceSpeed(this.explorePace,this.keysHeld.has('ShiftLeft')||this.keysHeld.has('ShiftRight'));
+    const maxExploreSpeed=paceSpeed(this.explorePace,this.keysHeld.has('ShiftLeft')||this.keysHeld.has('ShiftRight'))*(this.flying?this.flightBoost:1);
     let speed = roaming ? maxExploreSpeed * Math.min(1,Math.hypot(steer,throttle)) : this.scoring.speedMps;
     if(roaming)this.steerTilt=0;
 
@@ -2469,6 +2517,7 @@ export class LakelandEngine {
       explorePace: this.explorePace,
       flying:this.animal?this.animal.air:this.flying,
       animal:this.animal?{kind:this.animal.actor.kind,label:this.animal.p.label,energy:this.animal.p.energy?this.animal.energy/this.animal.p.energy:0,canFly:!!this.animal.p.fly,launch:this.animal.launch,landing:this.animal.landing,feeding:this.animal.feeding,wet:this.animal.wet}:undefined,
+      flightBoost:this.flightBoost,
       leisureMode:this.purchase?'buying':this.leisureSeat?'seated':undefined,canBuyIce:!!this.nearbyPicnic(),canSit:!!this.nearbySeat(),iceRemaining:this.iceRemaining,
       cruiseMode:this.cruiseRide?.mode,canBoardCruise:this.canBoardCruise(),cruiseSpeedKmh:Math.abs(this.waterheadLife?.cruiseMotion?.speed??0)*3.6,
       waterMode:this.waterMode,fastSwim:this.fastSwim,accelerating:!!(this.occupiedBoat||this.busService?.mode==='driver'||this.cruiseRide?.mode==='captain')&&this.accelerating(),canBoardBoat:!!this.nearbyBoat(),boatKind:(this.occupiedBoat??this.nearbyBoat())?.kind,busMode:this.busService?.mode??undefined,canBoardBus:this.canBoardBus(),canDriveBus:this.busService?.canDrive,
@@ -2500,7 +2549,7 @@ export class LakelandEngine {
   }
 
   private onKeyDown = (e: KeyboardEvent) => {
-    if (this.gameState !== 'playing') return;
+    if (this.gameState !== 'playing'||this.guide||this.guideReturning) return;
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
       e.preventDefault();
     }
@@ -2631,7 +2680,7 @@ export class LakelandEngine {
 
   public dispose(): void {
     if(this.disposed)return;
-    this.resetLeisure();this.ice?.dispose();this.ice=null;
+    this.clearGuideLine();this.guide=null;this.resetLeisure();this.ice?.dispose();this.ice=null;
     this.disposed = true;
     this.cancelFrame();clearTimeout(this.recoveryTimer);
     this.region.dispose();
