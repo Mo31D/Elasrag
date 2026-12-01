@@ -119,6 +119,27 @@ try{
  await page.getByRole('button',{name:'Explore freely',exact:true}).click();
  await page.getByTestId('floating-joystick').waitFor({timeout:60000});
  console.log('PASS: simulated context loss and compatibility restart');
+ if(process.env.CRUISE_SMOKE==='1'){
+   await page.goto('http://127.0.0.1:4173/LakelandRush/?safe=1&cruise-test=1',{waitUntil:'domcontentloaded'});
+   await page.getByRole('button',{name:'Explore freely',exact:true}).click({timeout:150000});
+   const down=page.getByRole('button',{name:'Fly down',exact:true});
+   await down.waitFor();const box=await down.boundingBox();assert.ok(box);
+   await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();
+   await page.getByRole('button',{name:'Take the helm',exact:true}).waitFor({timeout:15000});await page.mouse.up();
+   await page.getByRole('button',{name:'Take the helm',exact:true}).click();
+   await page.getByRole('button',{name:'Stop steamer',exact:true}).waitFor();
+   const accel=page.getByTestId('accelerator-pedal'),b=await accel.boundingBox();assert.ok(b);
+   await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();
+   await page.waitForFunction(()=>Number(document.querySelector('[data-testid="cruise-status"]')?.getAttribute('data-speed'))>1,{},{timeout:15000});await page.mouse.up();
+   await page.getByRole('button',{name:'Stop steamer',exact:true}).click();
+   await page.waitForFunction(()=>Number(document.querySelector('[data-testid="cruise-status"]')?.getAttribute('data-speed'))<.1);
+   await page.getByRole('button',{name:'Become passenger',exact:true}).click();
+   await page.getByRole('button',{name:'Take the helm',exact:true}).waitFor();
+   await page.screenshot({path:dir+'/steamer-passenger.png'});
+   await page.getByRole('button',{name:'Leave steamer',exact:true}).click();
+   await page.getByRole('button',{name:'Take the helm',exact:true}).waitFor({state:'hidden'});
+   console.log('PASS: flight landing, captain acceleration, stop, passenger and leave steamer');
+ }
  assert.deepEqual(errors,[],'uncaught browser errors');console.log('PASS: title scroll, floating joystick at phone and tablet sizes, pace labels, camera gesture, flight toggle, altitude buttons, landing control, gameplay gesture CSS');
  }catch(error){
   if(page){

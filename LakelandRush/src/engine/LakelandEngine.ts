@@ -783,6 +783,11 @@ export class LakelandEngine {
     await this.updateChunkStreaming(this.playerX, this.playerZ, true);
     if(this.disposed||this.contextLost)throw Error('Graphics context unavailable');
     this.playerY=Math.max(.5,this.walkSurface(this.playerX,this.playerZ),this.deckHeightAt(this.playerX,this.playerZ));
+    // Integration-test spawn is compiled out of production builds.
+    if(import.meta.env.VITE_ENABLE_CRUISE_TEST==='1'&&route.mode==='freeroam'&&new URLSearchParams(location.search).get('cruise-test')==='1'&&this.waterheadLife?.cruiseMotion){
+      const life=this.waterheadLife;life.stopCruiser();const p=life.worldAt(1.75,7);
+      this.playerX=p.x;this.playerZ=p.z;this.playerY=life.cruiseY+9.1;this.flying=true;this.isGrounded=false;this.playerVy=0;
+    }
     this.runner.root.position.set(this.playerX,this.playerY,this.playerZ);
     this.gameState='playing';
     this.pushHudSnapshot();
@@ -1920,6 +1925,7 @@ export class LakelandEngine {
       }
     }
 
+    const beforeVerticalY=this.playerY;
     if(roaming&&this.waterMode==='swimming'){
       this.playerY=-.72+Math.sin(this.elapsedTime*3.6)*.035;this.playerVy=0;this.isGrounded=false;
       this.waterEffectTimer-=dt;if(speed>.1&&this.waterEffectTimer<=0){this.waterEffectTimer=(this.fastSwim||this.shiftHeld())?.15:.24;this.waterRipples?.emit(this.playerX,this.playerZ,(this.fastSwim||this.shiftHeld())?.90:.65,.78,this.playerHeading);this.sound.playFootstep('water');}
@@ -1935,7 +1941,7 @@ export class LakelandEngine {
         this.squashY = 0.76;
         this.sound.playFootstep(inWater ? 'water' : 'road');
       }
-      if(shipDeck!==undefined&&shipTop!==undefined&&Math.abs(shipDeck-shipTop)<.08&&this.playerY>=shipDeck-.45&&this.playerVy<=0){const q=this.waterheadLife?.localAt(this.playerX,this.playerZ);if(q){this.attachCruise(q.x,q.z,cruiseDeck(q.x,q.z)!);return;}}
+      if(shipDeck!==undefined&&shipTop!==undefined&&Math.abs(shipDeck-shipTop)<.08&&beforeVerticalY>=shipDeck-.05&&this.playerVy<=0){const q=this.waterheadLife?.localAt(this.playerX,this.playerZ);if(q){this.attachCruise(q.x,q.z,cruiseDeck(q.x,q.z)!);return;}}
       this.playerY = floorY;
       this.playerVy = 0;
       this.exploreJumpCount=0;

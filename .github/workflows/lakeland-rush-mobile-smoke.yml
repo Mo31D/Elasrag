@@ -27,7 +27,7 @@ jobs:
           bun install --frozen-lockfile
           npm run lint
           node --import tsx --test src/{geo,game}/*.test.ts
-          npm run build -- --base=/LakelandRush/
+          VITE_ENABLE_CRUISE_TEST=1 npm run build -- --base=/LakelandRush/
           npm install --prefix "$RUNNER_TEMP/lakeland-playwright" --no-save playwright@1.56.1
           "$RUNNER_TEMP/lakeland-playwright/node_modules/.bin/playwright" install --with-deps chromium
           npm run preview -- --base=/LakelandRush/ --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/lakeland-vite.log" 2>&1 &
@@ -36,7 +36,7 @@ jobs:
           test -n "$entry"
           mime=$(curl -fsS -o /dev/null -w '%{content_type}' "http://127.0.0.1:4173$entry")
           case "$mime" in *javascript*) echo "Preview entry MIME: $mime";; *) echo "Invalid preview entry MIME: $mime"; cat "$RUNNER_TEMP/lakeland-vite.log"; exit 1;; esac
-          PLAYWRIGHT_MODULE="$RUNNER_TEMP/lakeland-playwright/node_modules/playwright" node scripts/mobile-smoke.mjs
+          CRUISE_SMOKE=1 PLAYWRIGHT_MODULE="$RUNNER_TEMP/lakeland-playwright/node_modules/playwright" node scripts/mobile-smoke.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
