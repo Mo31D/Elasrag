@@ -83,7 +83,7 @@ export function ExploreHUD(p:GameHUDProps){
 
    {hud.leisureMode==='buying'&&<span className="rounded-lg bg-slate-950/75 px-3 py-2 text-xs text-white">Buying ice cream…</span>}
    {hud.canBuyIce&&<button type="button" className="pointer-events-auto rounded-xl bg-teal-200 px-4 py-3 text-sm font-semibold text-slate-950" onClick={()=>{clear();p.onLeisureAction('buy')}}>Buy ice cream</button>}
-   {(hud.canSit||hud.leisureMode==='seated')&&<button type="button" data-testid="seat-action" aria-label={hud.leisureMode==='seated'?'Stand up':'Sit down'} className={control+' h-14 w-14'} onClick={()=>{clear();p.onLeisureAction(hud.leisureMode==='seated'?'stand':'sit')}}><SeatActionIcon standing={hud.leisureMode==='seated'}/></button>
+   {(hud.canSit||hud.leisureMode==='seated')&&<button type="button" data-testid="seat-action" aria-label={hud.leisureMode==='seated'?'Stand up':'Sit down'} className={control+' h-14 w-14'} onClick={()=>{clear();p.onLeisureAction(hud.leisureMode==='seated'?'stand':'sit')}}><SeatActionIcon standing={hud.leisureMode==='seated'}/></button>}
    {!!hud.iceRemaining&&hud.iceRemaining>0&&<span className="rounded-lg bg-slate-950/70 px-3 py-2 text-xs text-white">Ice cream · {Math.ceil(hud.iceRemaining)}s</span>}
    {hud.canStartParasail&&<button type="button" data-testid="parasail-start" className="pointer-events-auto rounded-xl bg-teal-300 px-4 py-3 text-sm font-semibold text-slate-950 shadow-lg" onClick={()=>{clear();p.onParasail()}}>Parasailing Experience</button>}
     {hud.parasailing?.canReturn&&<button type="button" data-testid="parasail-return" className="pointer-events-auto rounded-xl bg-white/90 px-4 py-3 text-sm font-semibold text-slate-950" onClick={()=>{clear();p.onParasailReturn()}}>Return to pier</button>}
