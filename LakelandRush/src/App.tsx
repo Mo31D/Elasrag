@@ -418,6 +418,7 @@ export default function App() {
           onTouchJump={() => engineRef.current?.triggerTouchJump()}
           onToggleFlight={()=>engineRef.current?.toggleFreeFlight()}
           onWaterInteract={()=>engineRef.current?.interactWater()}
+          onCruiseAction={action=>engineRef.current?.cruiseAction(action)}
           onTalkAttendant={()=>engineRef.current?.talkAttendant()}
           onParasail={()=>engineRef.current?.startParasailing()}
           onParasailReturn={()=>engineRef.current?.returnParasailing()}

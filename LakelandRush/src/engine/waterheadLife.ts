@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {batchAnimalDetail} from './animalDetail';
 import type {BirdFlightPose,BirdAttitude} from './animalPlayer';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {cruisePose,CRUISE_SPEED,CRUISE_LENGTH,cruiseHullWet,shorePoint} from '../game/waterheadLife';
+import {cruisePose,CRUISE_SPEED,CRUISE_LENGTH,cruiseHullWet,shorePoint,cruiseLocal,cruiseWorld,cruiseDeck,cruiseTop,stepCruiser,type CruiseMotion,type CruiseCommand} from '../game/waterheadLife';
 type Wet=(x:number,z:number)=>boolean;
 type Clear=(x:number,z:number)=>boolean;
 const material=(color:number,roughness=.7)=>new THREE.MeshStandardMaterial({color,roughness});
@@ -42,6 +42,9 @@ function makeCruiser(){
  for(const z of [-1,4.4]){add(new THREE.CylinderGeometry(.55,.68,2.3,16).translate(0,8.13,z),white);add(new THREE.CylinderGeometry(.61,.61,.43,16).translate(0,9.48,z),black);}
  rod(new THREE.Vector3(0,2.1,-18),new THREE.Vector3(0,9.8,-18),.075,wood);rod(new THREE.Vector3(-1.25,7.9,-18),new THREE.Vector3(1.25,7.9,-18),.05,wood);
  for(const side of [-1,1])for(const z of [12,14,16])box(1.6,.17,.37,side*1.8,7.14,z,wood);
+ // Open-air captain station, using the same existing material batches.
+ box(.18,.73,.18,0,7.36,-5.32,metal);
+ const wheel=new THREE.TorusGeometry(.30,.035,6,16);wheel.translate(0,7.86,-5.32);add(wheel,wood);
  // Merge all static detail into a handful of material batches for mobile.
  for(const [m,gs] of batches){const non=gs.map(g=>g.index?g.toNonIndexed():g);for(const g of non){for(const key of Object.keys(g.attributes))if(key!=='position'&&key!=='normal')g.deleteAttribute(key);}
   const merged=mergeGeometries(non);for(const g of new Set([...gs,...non]))g.dispose();if(merged){const mesh=new THREE.Mesh(merged,m);mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);}}
@@ -85,7 +88,7 @@ function birdModel(swan:boolean,variant:number){
  batchAnimalDetail(root);return {root,body,neck,feet,wings,flightWings,wingTips};
 }
 export class WaterheadLife{
- private cruiser=makeCruiser();private birds:Bird[]=[];private travelled=0;private t=0;private rippleClock=0;private routeValid=false;
+ private cruiser=makeCruiser();private birds:Bird[]=[];private travelled=0;private t=0;private rippleClock=0;private routeValid=false;private manualCourse=false;private motion:CruiseMotion={...cruisePose(CRUISE_LENGTH*.48),speed:CRUISE_SPEED};
  constructor(private scene:THREE.Scene,private wet:Wet,private clearWater:Clear,private clearLand:Clear,private ground:(x:number,z:number)=>number,private ripple:(x:number,z:number,r:number)=>void){
   // Validate centreline and full hull margin against source shoreline before showing.
   this.routeValid=true;for(let i=0;i<720;i++)if(!cruiseHullWet(cruisePose(CRUISE_LENGTH*i/720),wet)){this.routeValid=false;break;}
@@ -98,17 +101,31 @@ export class WaterheadLife{
    const m=birdModel(swan,i),scale=swan?.92: .53+(i%3)*.04;m.root.scale.setScalar(scale);scene.add(m.root);
    this.birds.push({...m,kind:swan?'swan':'mallard',x:px,z:pz,homeX:px,homeZ:pz,angle:i*2.399,phase:i*.83,swimming,scale,speed:swimming?.42:.28,alarm:0,alarmYaw:i*2.399});
   }
+  this.advanceCruiser(0,0,-280);
   this.update(0,0,-280);
  }
  contains(x:number,z:number):boolean{
   if(!this.routeValid)return false;const p=this.cruiser.root,dx=x-p.position.x,dz=z-p.position.z,a=p.rotation.y;
   return Math.abs(dx*Math.cos(a)-dz*Math.sin(a))<4.5&&Math.abs(dx*Math.sin(a)+dz*Math.cos(a))<23;
  }
+ get cruiseMotion(){return this.routeValid?this.motion:null;}
+ get cruiseY(){return this.cruiser.root.position.y;}
+ localAt(x:number,z:number){return this.routeValid?cruiseLocal(this.motion,x,z):null;}
+ worldAt(x:number,z:number){return cruiseWorld(this.motion,x,z);}
+ deckAt(x:number,z:number){const p=this.localAt(x,z);if(!p)return undefined;const h=cruiseDeck(p.x,p.z);return h===undefined?undefined:h+this.cruiseY;}
+ topAt(x:number,z:number){const p=this.localAt(x,z);if(!p)return undefined;const h=cruiseTop(p.x,p.z);return h===undefined?undefined:h+this.cruiseY;}
+ stopCruiser(){this.motion.speed=0;this.manualCourse=true;}
+ advanceCruiser(dt:number,playerX:number,playerZ:number,command?:CruiseCommand,clear?:Wet){
+  if(!this.routeValid)return;
+  if(command)this.manualCourse=true;
+  if(this.manualCourse){this.motion=stepCruiser(this.motion,command??{steer:0,throttle:CRUISE_SPEED/6},dt,clear??this.wet);}
+  else{this.travelled+=dt*CRUISE_SPEED;this.motion={...cruisePose(this.travelled+CRUISE_LENGTH*.48),speed:CRUISE_SPEED};}
+  const p=this.motion,g=this.cruiser.root;g.position.set(p.x,Math.sin(this.t*.85)*.055,p.z);g.rotation.set(0,p.yaw,0);
+  this.cruiser.wake.position.set(p.x,0,p.z);this.cruiser.wake.rotation.y=p.yaw;this.cruiser.wakeMat.opacity=.22*Math.min(1,Math.abs(p.speed)/CRUISE_SPEED);
+  const near=Math.hypot(playerX-p.x,playerZ-p.z)<750;g.visible=near;this.cruiser.wake.visible=near&&Math.abs(p.speed)>.15;
+ }
  update(dt:number,playerX:number,playerZ:number,threats:readonly Threat[]=[]){
-  this.t+=dt;this.travelled+=dt*CRUISE_SPEED;
-  if(this.routeValid){const p=cruisePose(this.travelled+CRUISE_LENGTH*.48),g=this.cruiser.root;g.position.set(p.x,Math.sin(this.t*.85)*.055,p.z);g.rotation.set(Math.sin(this.t*.74)*.003,p.yaw,Math.sin(this.t*.93)*.007);
-   this.cruiser.wake.position.set(p.x,0,p.z);this.cruiser.wake.rotation.y=p.yaw;this.cruiser.wakeMat.opacity=.22+Math.sin(this.t*1.4)*.035;
-   const near=Math.hypot(playerX-p.x,playerZ-p.z)<750;g.visible=this.cruiser.wake.visible=near;}
+  this.t+=dt;
   this.rippleClock+=dt;const emit=this.rippleClock>.48;if(emit)this.rippleClock=0;
   for(let i=0;i<this.birds.length;i++){
    const b=this.birds[i];if(b.root.userData.animalControlled)continue;const near=Math.hypot(playerX-b.x,playerZ-b.z)<170;b.root.visible=near;if(!near)continue;
