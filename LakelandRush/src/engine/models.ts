@@ -14,6 +14,7 @@ export interface RunnerRig {
   flightSuit: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   backpack:THREE.Group;
   knees:THREE.Group[];
+  elbows:THREE.Group[];
   footAnchors:THREE.Group[];
 }
 
@@ -119,15 +120,19 @@ export function createRunnerModel(contactShadowMap: THREE.Texture): RunnerRig {
   }
   ell(fixed,skin,0,.506,0,.067,.076,.064);
 
+  const elbows:THREE.Group[]=[];
   const makeArm=(side:-1|1)=>{
     const pivot=new THREE.Group();pivot.position.set(side*.267,.365,0);bodyPivot.add(pivot);
-    form(pivot,shell,[[-.405,0],[-.392,.045],[-.32,.055],[-.22,.063],[-.13,.076],[-.025,.08],[.04,.065],[.055,0]],1,.91);
+    form(pivot,shell,[[-.225,.058],[-.13,.076],[-.025,.08],[.04,.065],[.055,0]],1,.91);
     ell(pivot,shellLight,0,-.024,.006,.077,.07,.072);
-    ell(pivot,shellDark,0,-.207,.026,.057,.075,.039);
-    form(pivot,shellDark,[[-.406,.048],[-.404,.053],[-.365,.054],[-.362,.049]],1,.9);
-    ell(pivot,skin,0,-.443,-.002,.049,.066,.031);
-    ell(pivot,skin,-side*.036,-.435,-.018,.022,.039,.023);
-    line(pivot,seam,[[side*.062,-.05,.013],[side*.065,-.16,.015],[side*.051,-.31,.008]],.004);
+    const elbow=new THREE.Group();elbow.position.y=-.205;pivot.add(elbow);elbows.push(elbow);
+    ell(elbow,shellDark,0,-.002,.026,.057,.057,.045);
+    form(elbow,shell,[[-.20,.046],[-.115,.055],[-.015,.063],[.025,.058]],1,.91);
+    form(elbow,shellDark,[[-.201,.048],[-.199,.053],[-.16,.054],[-.157,.049]],1,.9);
+    ell(elbow,skin,0,-.238,-.002,.049,.066,.031);
+    ell(elbow,skin,-side*.036,-.230,-.018,.022,.039,.023);
+    line(pivot,seam,[[side*.062,-.05,.013],[side*.065,-.16,.015]],.004);
+    line(elbow,seam,[[side*.065,.045,.015],[side*.051,-.105,.008]],.004);
     return pivot;
   };
   const leftArm=makeArm(-1),rightArm=makeArm(1);
@@ -192,7 +197,7 @@ export function createRunnerModel(contactShadowMap: THREE.Texture): RunnerRig {
     leftLeg,
     rightLeg,
     contactShadow,
-    scarfTail,flightSuit,backpack,knees,footAnchors,
+    scarfTail,flightSuit,backpack,knees,elbows,footAnchors,
   };
 }
 
@@ -217,6 +222,7 @@ export function animateRunnerRig(
     params;
 
   const damp = 1 - Math.exp(-14 * dt);
+  for(const elbow of rig.elbows)elbow.rotation.set(0,0,0);
 
   if(params.waterMode==='swimming'||params.waterMode==='rowing'){
     const swimming=params.waterMode==='swimming',moving=speedMps>.06,phase=swimming?stridePhase*2:stridePhase;

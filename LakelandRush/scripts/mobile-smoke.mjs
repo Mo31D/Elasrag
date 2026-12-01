@@ -103,9 +103,12 @@ try{
    const sit=page.getByRole('button',{name:'Sit down',exact:true});
    if(!(await sit.isVisible())){await page.keyboard.down('KeyD');try{await sit.waitFor({timeout:15000});}finally{await page.keyboard.up('KeyD');}}
    await sit.click();await page.getByRole('button',{name:'Stand up',exact:true}).waitFor();
+   await page.waitForFunction(()=>JSON.parse(document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-leisure')||'{}').transition===true);
+   await page.screenshot({path:dir+'/picnic-seating-transition.png'});
    await page.waitForFunction(()=>{const d=JSON.parse(document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-leisure')||'{}');return d.seated&&d.bagOnGround&&d.ice>0;});
    await page.screenshot({path:dir+'/picnic-seated.png'});
    await page.getByRole('button',{name:'Stand up',exact:true}).click();
+   await page.waitForFunction(()=>JSON.parse(document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-leisure')||'{}').transition===true);
    await page.waitForFunction(()=>{const d=JSON.parse(document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-leisure')||'{}');return d.seated===false&&d.bagOnGround===false;});
    console.log('PASS: picnic purchase, ice cream, seat and backpack lifecycle');
  }

@@ -7,8 +7,8 @@ import {ParasailVisual} from './parasailVisual';
 import {createRowBoats,animateBoat,seatAvatar,disposeBoats,type RowBoat} from './rowBoats';
 import {WaterRipples} from './waterRipples';
 import {WaterheadLife} from './waterheadLife';
-import {createIceCream,type PicnicShop} from './leisure';
-import {nearestSeat,seatFront,purchasePose,consumeIce,ICE_SECONDS,type Seat} from '../game/leisure';
+import {createIceCream,reachHand,type PicnicShop} from './leisure';
+import {nearestSeat,seatFront,purchasePose,consumeIce,ICE_SECONDS,seatingPose,SEAT_SECONDS,smooth,lickAmount,type Seat} from '../game/leisure';
 import {cruiseDeck,CRUISE_CAPTAIN,CRUISE_PASSENGER} from '../game/waterheadLife';
 import {AnimalPlayer,sheepActor,type AnimalActor} from './animalPlayer';
 import {animalCameraFollow,ANIMAL_ORBIT_HOLD,ANIMALS,turnTowards} from '../game/animalMotion';
@@ -292,6 +292,7 @@ export class LakelandEngine {
   private waterRipples:WaterRipples|null=null;
   private waterheadLife:WaterheadLife|null=null;
   private leisureSeat:Seat|null=null;
+  private seatTransition:{time:number;standing:boolean;x:number;y:number;z:number;yaw:number}|null=null;
   private purchase:{shop:PicnicShop;t:number;x:number;z:number;y:number}|null=null;
   private iceRemaining=0;
   private ice:ReturnType<typeof createIceCream>|null=null;
@@ -858,7 +859,7 @@ export class LakelandEngine {
   }
 
   public toggleFreeFlight():void {if(this.parasail||this.purchase)return;
-    if(this.leisureSeat)this.standFromSeat();
+    if(this.leisureSeat){this.standFromSeat();return;}
     if(this.animal){this.animal.toggleFlight();this.pushHudSnapshot();return;}
     if(this.gameState!=='playing'||this.activeRoute.mode!=='freeroam'||this.inShop||this.occupiedBoat||this.busService?.mode)return;
     if(this.cruiseRide){this.cruiseRide=null;this.touchAccelerator=false;}
@@ -1752,23 +1753,77 @@ export class LakelandEngine {
   public leisureAction(action:'buy'|'sit'|'stand'){
    if(action==='stand'){this.standFromSeat();return;}
    if(action==='buy'){const shop=this.nearbyPicnic();if(!shop)return;this.purchase={shop,t:0,x:this.playerX,y:this.playerY,z:this.playerZ};this.exploreFirst=false;this.explorePitch=0;}
-   else{const seat=this.nearbySeat();if(!seat)return;this.leisureSeat=seat;this.playerX=seat.x;this.playerZ=seat.z;this.playerY=seat.ground;this.playerHeading=this.exploreYaw=seat.yaw;this.exploreFirst=false;this.explorePitch=0;this.runner.root.add(this.runner.backpack);this.runner.backpack.position.set(.30,.12,-.70);this.runner.backpack.rotation.set(0,Math.PI,0);this.runner.scarfTail.visible=false;}
+   else{const seat=this.nearbySeat();if(!seat)return;this.leisureSeat=seat;this.seatTransition={time:0,standing:false,x:this.playerX,y:this.playerY,z:this.playerZ,yaw:this.playerHeading};this.exploreFirst=false;this.explorePitch=0;}
    this.onWindowBlur();this.playerVy=0;this.exploreSpeed=0;this.pushHudSnapshot();
   }
-  private restoreBackpack(){if(!this.runner)return;this.runner.bodyPivot.add(this.runner.backpack);this.runner.backpack.position.set(0,0,0);this.runner.backpack.rotation.set(0,0,0);this.runner.scarfTail.visible=!this.attendantSelected;for(const k of this.runner.knees){k.rotation.set(0,0,0);k.scale.setScalar(1);}}
-  private standFromSeat(){const seat=this.leisureSeat;if(!seat)return;const p=seatFront(seat);this.leisureSeat=null;this.playerX=p.x;this.playerZ=p.z;this.playerY=Math.max(.45,this.walkSurface(p.x,p.z))+.025;this.restoreBackpack();this.onWindowBlur();if(import.meta.env.VITE_ENABLE_CRUISE_TEST==='1')this.renderer.domElement.dataset.leisure=JSON.stringify({seated:false,bagOnGround:false,ice:this.iceRemaining,doorActive:false});this.pushHudSnapshot();}
-  private resetLeisure(){this.purchase?.shop.setDoor(0);this.purchase=null;this.leisureSeat=null;this.iceRemaining=0;if(this.ice)this.ice.root.visible=false;this.restoreBackpack();}
-  private icePose(allow=false){const visible=this.iceRemaining>0&&(allow||this.leisureAvailable())&&!this.attendantSelected;if(!visible){if(this.ice)this.ice.root.visible=false;return;}this.ice??=createIceCream();if(this.ice.root.parent!==this.runner.rightArm)this.runner.rightArm.add(this.ice.root);this.ice.root.visible=true;this.ice.root.position.set(0,-.46,-.04);
-   const lick=Math.pow(Math.max(0,Math.sin(this.elapsedTime*1.8)),12);this.runner.rightArm.rotation.set(1.10+.52*lick,0,-.25-.25*lick);this.ice.root.quaternion.copy(this.runner.rightArm.quaternion).invert();this.ice.scoop.scale.setScalar(Math.max(.06,this.iceRemaining/ICE_SECONDS)**.55);this.ice.scoop.position.y=.095+.037*this.ice.scoop.scale.x;}
+  private restoreBackpack(){if(!this.runner)return;this.runner.bodyPivot.add(this.runner.backpack);this.runner.backpack.position.set(0,0,0);this.runner.backpack.rotation.set(0,0,0);this.runner.scarfTail.visible=!this.attendantSelected;for(const k of this.runner.knees){k.rotation.set(0,0,0);k.scale.setScalar(1);}for(const elbow of this.runner.elbows)elbow.rotation.set(0,0,0);}
+  private standFromSeat(){
+   const seat=this.leisureSeat;if(!seat||this.seatTransition)return;
+   this.seatTransition={time:SEAT_SECONDS,standing:true,x:seat.x,y:seat.ground,z:seat.z,yaw:seat.yaw};this.onWindowBlur();this.pushHudSnapshot();
+  }
+  private resetLeisure(){this.purchase?.shop.setDoor(0);this.purchase?.shop.setService(0,false);this.purchase=null;this.leisureSeat=null;this.seatTransition=null;this.iceRemaining=0;if(this.ice)this.ice.root.visible=false;this.restoreBackpack();}
+  private icePose(allow=false,serving=false){
+   const visible=this.iceRemaining>0&&(allow||this.leisureAvailable())&&!this.attendantSelected;
+   if(!visible){if(this.ice)this.ice.root.visible=false;return;}
+   const r=this.runner;this.ice??=createIceCream();const elbow=r.elbows[1];
+   if(this.ice.root.parent!==elbow)elbow.add(this.ice.root);
+   const lick=serving?0:lickAmount(this.elapsedTime);
+   this.ice.root.visible=true;this.ice.root.position.set(0,-.238,-.045);
+   const fraction=Math.max(.04,this.iceRemaining/ICE_SECONDS)**.5;
+   this.ice.scoop.scale.setScalar(fraction);this.ice.scoop.position.y=.095+.037*fraction;
+   // A serving reach or a continuous hand-to-mouth arc, constrained by actual limb lengths.
+   const mouth=new THREE.Vector3(0,-.075,-.102).applyQuaternion(r.headGroup.quaternion).add(r.headGroup.position);
+   const rest=new THREE.Vector3(.20,.22,serving?-.36:-.29);
+   const bite=mouth.clone().add(new THREE.Vector3(.018,-(.12+.065*fraction),-.055));
+   const target=rest.lerp(bite,lick);reachHand(r,1,target);
+   this.ice.root.quaternion.copy(r.bodyPivot.quaternion).multiply(r.rightArm.quaternion).multiply(elbow.quaternion).invert();
+   r.headGroup.rotation.x=lick*.12;
+  }
+  private applySeatPose(dt:number){
+   const seat=this.leisureSeat!,r=this.runner,tr=this.seatTransition;
+   if(tr)tr.time=Math.max(0,Math.min(SEAT_SECONDS,tr.time+(tr.standing?-dt:dt)));
+   const pose=seatingPose(tr?.time??SEAT_SECONDS),front=seatFront(seat);
+   const from=tr&&!tr.standing?tr:{x:front.x,y:Math.max(.45,this.walkSurface(front.x,front.z))+.025,z:front.z,yaw:seat.yaw};
+   const lerp=THREE.MathUtils.lerp;
+   const turn=Math.atan2(Math.sin(seat.yaw-from.yaw),Math.cos(seat.yaw-from.yaw));
+   const a=pose.approach;
+   this.playerX=lerp(lerp(from.x,front.x,a),seat.x,pose.sit);this.playerZ=lerp(lerp(from.z,front.z,a),seat.z,pose.sit);
+   this.playerY=lerp(from.y,seat.ground,Math.max(pose.approach,pose.sit));
+   this.playerHeading=from.yaw+turn*pose.turn;this.exploreYaw=seat.yaw;
+   r.root.position.set(this.playerX,this.playerY,this.playerZ);r.root.rotation.set(0,this.playerHeading,0);
+   const walking=tr&&tr.time<.75&&!tr.standing;
+   if(walking){this.stridePhase+=dt*6;animateRunnerRig(r,{stridePhase:this.stridePhase,speedMps:1.2,isAirborne:false,isSliding:false,isGrinding:false,steerTilt:0,squashY:1,time:this.elapsedTime,dt,waterMode:'land'});}
+   else{
+    r.bodyPivot.position.y=lerp(.84,seat.height+.12,pose.sit);r.bodyPivot.rotation.set(Math.sin(pose.sit*Math.PI)*.22,0,0);r.bodyPivot.scale.setScalar(1);r.flightSuit.visible=false;r.headGroup.rotation.set(0,0,0);
+    for(const leg of [r.leftLeg,r.rightLeg])leg.rotation.set(1.50*pose.sit,0,0);
+    for(const k of r.knees){k.rotation.set(-1.50*pose.sit,0,0);k.scale.y=lerp(1,1.27,pose.sit);}
+    r.leftArm.rotation.set(.45*pose.sit,0,-.09);r.rightArm.rotation.set(.45*pose.sit,0,.09);for(const elbow of r.elbows)elbow.rotation.set(-.55*pose.sit,0,0);
+   }
+   if(pose.bag>0){
+    if(r.backpack.parent!==r.root)r.root.add(r.backpack);
+    // Sweep the pack around the left shoulder; once placed, it stays at a fixed world position.
+    const k=pose.bag;r.backpack.position.set(-.47*Math.sin(Math.PI*k)+.26*k,lerp(.84,.12,k)+.14*Math.sin(Math.PI*k),lerp(0,-.30,k)-.85*pose.sit);
+    r.backpack.rotation.set(0,Math.PI*k,0);r.scarfTail.visible=false;
+    if(k<.999){const local=r.backpack.position.clone().add(new THREE.Vector3(-.04,.43,.12));local.sub(r.bodyPivot.position);reachHand(r,0,local);}
+   }else if(r.backpack.parent!==r.bodyPivot)this.restoreBackpack();
+   this.icePose(true);
+   if(tr&&tr.standing&&tr.time<=.001){this.leisureSeat=null;this.seatTransition=null;this.playerX=front.x;this.playerZ=front.z;this.playerY=Math.max(.45,this.walkSurface(front.x,front.z))+.025;this.restoreBackpack();this.onWindowBlur();}
+   else if(tr&&!tr.standing&&pose.done)this.seatTransition=null;
+  }
   private updateLeisure(dt:number){
-   if(this.purchase){const p=this.purchase;p.t+=dt;const pose=purchasePose(Math.max(0,p.t-.8)),shop=p.shop,at=shop.frame.at(shop.frame.width/2,pose.depth),approach=Math.min(1,p.t/.8);this.playerX=THREE.MathUtils.lerp(p.x,at.x,approach);this.playerZ=THREE.MathUtils.lerp(p.z,at.z,approach);this.playerY=THREE.MathUtils.lerp(p.y,shop.base+.10,approach);this.playerHeading=shop.frame.yaw+(pose.leaving?Math.PI:0);this.exploreYaw=this.playerHeading;shop.setDoor(pose.door);
-    const moving=p.t<2.8||pose.leaving&&!pose.done;this.stridePhase+=dt*(moving?5:0);this.runner.root.position.set(this.playerX,this.playerY,this.playerZ);this.runner.root.rotation.set(0,this.playerHeading,0);animateRunnerRig(this.runner,{stridePhase:this.stridePhase,speedMps:moving?1.2:0,isAirborne:false,isSliding:false,isGrinding:false,steerTilt:0,squashY:1,time:this.elapsedTime,dt,waterMode:'land'});
-    if(pose.hasIce){this.iceRemaining=ICE_SECONDS;this.icePose(true);}
-    if(pose.done){this.purchase=null;shop.setDoor(0);this.playerY=Math.max(.45,this.walkSurface(this.playerX,this.playerZ))+.025;this.onWindowBlur();this.setCallout('Ice cream');}
-   }else if(this.leisureSeat){const seat=this.leisureSeat,r=this.runner;r.root.position.set(seat.x,seat.ground,seat.z);r.root.rotation.set(0,seat.yaw,0);r.bodyPivot.position.y=seat.height+.12;r.bodyPivot.rotation.set(0,0,0);r.bodyPivot.scale.setScalar(1);r.flightSuit.visible=false;for(const leg of [r.leftLeg,r.rightLeg])leg.rotation.set(1.50,0,0);for(const k of r.knees){k.rotation.set(-1.50,0,0);k.scale.y=1.27;}r.leftArm.rotation.set(.65,0,-.09);r.rightArm.rotation.set(.65,0,.09);r.headGroup.rotation.set(0,0,0);this.icePose(true);}
+   if(this.purchase){
+    const p=this.purchase;p.t+=dt;const time=Math.max(0,p.t-.8),pose=purchasePose(time),shop=p.shop,at=shop.frame.at(shop.frame.width/2,pose.depth),approach=smooth(p.t/.8);
+    const oldX=this.playerX,oldZ=this.playerZ;
+    this.playerX=THREE.MathUtils.lerp(p.x,at.x,approach);this.playerZ=THREE.MathUtils.lerp(p.z,at.z,approach);this.playerY=THREE.MathUtils.lerp(p.y,shop.base+.10,approach);
+    this.playerHeading=shop.frame.yaw+Math.PI*pose.turn;this.exploreYaw=this.playerHeading;shop.setDoor(pose.door);shop.setService(pose.service,pose.hasIce);
+    const speed=Math.min(2.1,Math.hypot(this.playerX-oldX,this.playerZ-oldZ)/Math.max(dt,.001));this.stridePhase+=dt*speed*4;
+    this.runner.root.position.set(this.playerX,this.playerY,this.playerZ);this.runner.root.rotation.set(0,this.playerHeading,0);animateRunnerRig(this.runner,{stridePhase:this.stridePhase,speedMps:speed,isAirborne:false,isSliding:false,isGrinding:false,steerTilt:0,squashY:1,time:this.elapsedTime,dt,waterMode:'land'});
+    if(pose.hasIce){this.iceRemaining=ICE_SECONDS;this.icePose(true,time<6.2);}else if(pose.service>.2){reachHand(this.runner,1,new THREE.Vector3(.20,.29,-.34));}
+    if(pose.done){this.purchase=null;shop.setDoor(0);shop.setService(0,false);this.playerY=Math.max(.45,this.walkSurface(this.playerX,this.playerZ))+.025;this.onWindowBlur();this.setCallout('Ice cream');}
+   }else if(this.leisureSeat)this.applySeatPose(dt);
    this.exploreSpeed=0;this.runner.root.visible=true;
-    if(import.meta.env.VITE_ENABLE_CRUISE_TEST==='1')this.renderer.domElement.dataset.leisure=JSON.stringify({seated:!!this.leisureSeat,bagOnGround:this.runner.backpack.parent===this.runner.root,ice:this.iceRemaining,doorActive:!!this.purchase});
-    this.sound.setGameplayState(true,0,false);this.updateChaseCamera(dt,0);this.hudThrottleTimer+=dt;if(this.hudThrottleTimer>=.08){this.hudThrottleTimer=0;this.pushHudSnapshot();}
+   if(import.meta.env.VITE_ENABLE_CRUISE_TEST==='1')this.renderer.domElement.dataset.leisure=JSON.stringify({seated:!!this.leisureSeat&&!this.seatTransition,bagOnGround:!!this.leisureSeat&&!this.seatTransition&&this.runner.backpack.parent===this.runner.root,ice:this.iceRemaining,doorActive:!!this.purchase,transition:!!this.seatTransition});
+   this.sound.setGameplayState(true,0,false);this.updateChaseCamera(dt,0);this.hudThrottleTimer+=dt;if(this.hudThrottleTimer>=.08){this.hudThrottleTimer=0;this.pushHudSnapshot();}
   }
   private updatePlaying(dt: number): void {
     if(this.iceRemaining>0&&!this.purchase)this.iceRemaining=consumeIce(this.iceRemaining,dt);

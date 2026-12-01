@@ -9,9 +9,32 @@ export function picnicFrame(cx:number,cz:number,pts:readonly (readonly number[])
  const local=(x:number,z:number)=>{const dx=x-cx-a[0],dz=z-cz-a[1];return {u:dx*ux+dz*uz,d:dx*nx+dz*nz};};
  return {width,ux,uz,at,local,yaw:Math.atan2(-nx,-nz)};
 }
+export const smooth=(v:number)=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
+export const PURCHASE_SECONDS=10;
 export function purchasePose(t:number){
- const smooth=(v:number)=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
- return {depth:t<2?-1.7+3.3*smooth((t-.35)/1.65):t<4.4?1.6:1.6-3.3*smooth((t-4.4)/2.8),door:smooth(t/.5)*(1-smooth((t-7.2)/.8)),hasIce:t>=3.8,leaving:t>=4.4,done:t>=8};
+ const entry=smooth((t-.65)/1.85),exit=smooth((t-6.2)/2.6);
+ return {depth:t<2.5?-1.7+3.3*entry:t<6.2?1.6:1.6-3.3*exit,
+ door:smooth(t/.6)*(1-smooth((t-2.65)/.65))+smooth((t-5.65)/.55)*(1-smooth((t-8.9)/1.1)),
+ hasIce:t>=5.2,leaving:t>=6.2,turn:smooth((t-5.2)/1),
+ service:smooth((t-3.2)/1.4)*(1-smooth((t-5.2)/.55)),done:t>=PURCHASE_SECONDS};
+}
+export const SEAT_SECONDS=2.9;
+export function seatingPose(t:number){
+ return {approach:smooth(t/.75),turn:smooth((t-.65)/.55),bag:smooth((t-1.2)/.85),sit:smooth((t-2.05)/.85),done:t>=SEAT_SECONDS};
+}
+export const lickAmount=(time:number)=>Math.pow(Math.max(0,Math.sin(time*1.7)),6);
+// Two-link analytic IK in body space, with a stable elbow bend plane.
+// The input target is clamped to the physically reachable range.
+export type Vec3=readonly [number,number,number];
+export function solveArm(target:Vec3,pole:Vec3,a=.205,b=.238){
+ const len=Math.hypot(...target),d=Math.min(a+b-.0001,Math.max(Math.abs(a-b)+.0001,len));
+ const n:Vec3=len>1e-8?[target[0]/len,target[1]/len,target[2]/len]:[0,-1,0];
+ const dot=n[0]*pole[0]+n[1]*pole[1]+n[2]*pole[2];
+ let v=[pole[0]-dot*n[0],pole[1]-dot*n[1],pole[2]-dot*n[2]];
+ let vl=Math.hypot(...v);
+ if(vl<1e-6){const axis:Vec3=Math.abs(n[0])<.8?[1,0,0]:[0,0,1],q=n[0]*axis[0]+n[1]*axis[1]+n[2]*axis[2];v=[axis[0]-q*n[0],axis[1]-q*n[1],axis[2]-q*n[2]];vl=Math.hypot(...v);}
+ const along=(a*a-b*b+d*d)/(2*d),bend=Math.sqrt(Math.max(0,a*a-along*along));
+ return {elbow:n.map((x,i)=>x*along+v[i]/vl*bend) as [number,number,number],hand:n.map(x=>x*d) as [number,number,number]};
 }
 export function nearestSeat(seats:readonly Seat[],x:number,z:number,y:number){let best:Seat|undefined,dist=2.2;for(const s of seats){const p=seatFront(s),d=Math.hypot(x-p.x,z-p.z);if(d<dist&&Math.abs(y-s.ground)<.8){best=s;dist=d;}}return best;}
 export const consumeIce=(remaining:number,dt:number)=>Math.max(0,remaining-Math.max(0,dt));
