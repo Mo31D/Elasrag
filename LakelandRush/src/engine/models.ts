@@ -14,6 +14,7 @@ export interface RunnerRig {
   flightSuit: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   backpack:THREE.Group;
   knees:THREE.Group[];
+  footAnchors:THREE.Group[];
 }
 
 /**
@@ -130,16 +131,17 @@ export function createRunnerModel(contactShadowMap: THREE.Texture): RunnerRig {
     return pivot;
   };
   const leftArm=makeArm(-1),rightArm=makeArm(1);
-  const knees:THREE.Group[]=[];
+  const knees:THREE.Group[]=[],footAnchors:THREE.Group[]=[];
   const makeLeg=(side:-1|1)=>{
     const pivot=new THREE.Group();pivot.position.set(side*.115,-.08,0);bodyPivot.add(pivot);
     form(pivot,trousers,[[-.32,.073],[-.24,.082],[-.10,.101],[.025,.105],[.065,.073],[.07,0]],1,.9);
     const lower=new THREE.Group();lower.position.y=-.30;pivot.add(lower);knees.push(lower);
     form(lower,trousers,[[-.29,0],[-.275,.052],[-.16,.064],[-.03,.072],[.03,.079]],1,.9);
     ell(pivot,knee,0,-.288,-.044,.075,.11,.038);
-    line(pivot,seam,[[side*.086,-.08,0],[side*.073,-.27,.014],[side*.058,-.45,.007],[side*.052,-.56,.005]],.004);
+    line(pivot,seam,[[side*.086,-.08,0],[side*.073,-.27,.014]],.004);
+    line(lower,seam,[[side*.073,.03,.014],[side*.058,-.15,.007],[side*.052,-.26,.005]],.004);
     line(pivot,seam,[[side*.057,-.13,-.067],[side*.042,-.18,-.076]],.006);
-    const bootGroup=new THREE.Group();bootGroup.position.y=.30;lower.add(bootGroup);
+    const bootGroup=new THREE.Group();bootGroup.position.y=.30;lower.add(bootGroup);footAnchors.push(bootGroup);
     // Mid-height hiking boot, shaped toe box, protective rand, heel and tread.
     ell(bootGroup,boot,0,-.557,.013,.072,.119,.076);
     ell(bootGroup,boot,0,-.625,-.054,.079,.066,.149);
@@ -190,7 +192,7 @@ export function createRunnerModel(contactShadowMap: THREE.Texture): RunnerRig {
     leftLeg,
     rightLeg,
     contactShadow,
-    scarfTail,flightSuit,backpack,knees,
+    scarfTail,flightSuit,backpack,knees,footAnchors,
   };
 }
 

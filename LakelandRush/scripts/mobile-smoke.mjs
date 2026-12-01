@@ -91,6 +91,24 @@ try{
  const stats=await page.getByTestId('world-renderer').evaluate(el=>JSON.parse(el.getAttribute('data-render-stats')));
  assert.ok(stats.sunOffset.every((v,i)=>Math.abs(v-stats.sunVector[i])<1e-5),'light direction stays fixed after fast travel');
  console.log('RENDER_STATS',JSON.stringify(stats));
+ // Check actual autonomous shop interaction and seat/backpack lifecycle.
+ if(process.env.CRUISE_SMOKE==='1'){
+   await page.goto('http://127.0.0.1:4173/LakelandRush/?safe=1&leisure-test=1',{waitUntil:'domcontentloaded'});
+   await page.getByRole('button',{name:'Explore freely',exact:true}).click({timeout:150000});
+   await page.getByRole('button',{name:'Buy ice cream',exact:true}).click({timeout:60000});
+   await page.getByText('Buying ice cream…',{exact:true}).waitFor();
+   await page.getByText('Buying ice cream…',{exact:true}).waitFor({state:'hidden',timeout:90000});
+   await page.getByText(/^Ice cream · /).waitFor();
+   await page.getByRole('button',{name:'Walk',exact:true}).click();
+   const sit=page.getByRole('button',{name:'Sit down',exact:true});
+   if(!(await sit.isVisible())){await page.keyboard.down('KeyD');try{await sit.waitFor({timeout:15000});}finally{await page.keyboard.up('KeyD');}}
+   await sit.click();await page.getByRole('button',{name:'Stand up',exact:true}).waitFor();
+   await page.waitForFunction(()=>{const d=JSON.parse(document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-leisure')||'{}');return d.seated&&d.bagOnGround&&d.ice>0;});
+   await page.screenshot({path:dir+'/picnic-seated.png'});
+   await page.getByRole('button',{name:'Stand up',exact:true}).click();
+   await page.waitForFunction(()=>{const d=JSON.parse(document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-leisure')||'{}');return d.seated===false&&d.bagOnGround===false;});
+   console.log('PASS: picnic purchase, ice cream, seat and backpack lifecycle');
+ }
  // Run all mapped sprint levels in the same browser session, then repeat one.
  // This covers route selection, launch, cleanup, and returning from distant towns.
  await page.getByRole('button',{name:'Pause and settings menu'}).click();

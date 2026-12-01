@@ -802,7 +802,11 @@ export class LakelandEngine {
     await this.updateChunkStreaming(this.playerX, this.playerZ, true);
     if(this.disposed||this.contextLost)throw Error('Graphics context unavailable');
     this.playerY=Math.max(.5,this.walkSurface(this.playerX,this.playerZ),this.deckHeightAt(this.playerX,this.playerZ));
-    // Integration-test spawn is compiled out of production builds.
+    // Integration-test spawns are compiled out of production builds.
+    if(import.meta.env.VITE_ENABLE_CRUISE_TEST==='1'&&route.mode==='freeroam'&&new URLSearchParams(location.search).get('leisure-test')==='1'){
+      const shop=this.loadedChunks.get('0_-1')?.picnic;if(!shop)throw Error('Picnic test requires Waterhead chunk');
+      const p=shop.frame.at(shop.frame.width/2,-1.8);this.playerX=p.x;this.playerZ=p.z;this.playerY=shop.base+.1;this.playerHeading=this.exploreYaw=shop.frame.yaw;this.isGrounded=true;
+    }
     if(import.meta.env.VITE_ENABLE_CRUISE_TEST==='1'&&route.mode==='freeroam'&&new URLSearchParams(location.search).get('cruise-test')==='1'&&this.waterheadLife?.cruiseMotion){
       const life=this.waterheadLife;life.stopCruiser();const p=life.worldAt(1.75,7);
       this.playerX=p.x;this.playerZ=p.z;this.playerY=life.cruiseY+9.1;this.flying=true;this.isGrounded=false;this.playerVy=0;
@@ -1748,8 +1752,8 @@ export class LakelandEngine {
    else{const seat=this.nearbySeat();if(!seat)return;this.leisureSeat=seat;this.playerX=seat.x;this.playerZ=seat.z;this.playerY=seat.ground;this.playerHeading=this.exploreYaw=seat.yaw;this.exploreFirst=false;this.explorePitch=0;this.runner.root.add(this.runner.backpack);this.runner.backpack.position.set(.30,.12,-.70);this.runner.backpack.rotation.set(0,Math.PI,0);this.runner.scarfTail.visible=false;}
    this.onWindowBlur();this.playerVy=0;this.exploreSpeed=0;this.pushHudSnapshot();
   }
-  private restoreBackpack(){if(!this.runner)return;this.runner.bodyPivot.add(this.runner.backpack);this.runner.backpack.position.set(0,0,0);this.runner.backpack.rotation.set(0,0,0);this.runner.scarfTail.visible=!this.attendantSelected;for(const k of this.runner.knees)k.rotation.set(0,0,0);}
-  private standFromSeat(){const seat=this.leisureSeat;if(!seat)return;const p=seatFront(seat);this.leisureSeat=null;this.playerX=p.x;this.playerZ=p.z;this.playerY=Math.max(.45,this.walkSurface(p.x,p.z))+.025;this.restoreBackpack();this.onWindowBlur();this.pushHudSnapshot();}
+  private restoreBackpack(){if(!this.runner)return;this.runner.bodyPivot.add(this.runner.backpack);this.runner.backpack.position.set(0,0,0);this.runner.backpack.rotation.set(0,0,0);this.runner.scarfTail.visible=!this.attendantSelected;for(const k of this.runner.knees){k.rotation.set(0,0,0);k.scale.setScalar(1);}}
+  private standFromSeat(){const seat=this.leisureSeat;if(!seat)return;const p=seatFront(seat);this.leisureSeat=null;this.playerX=p.x;this.playerZ=p.z;this.playerY=Math.max(.45,this.walkSurface(p.x,p.z))+.025;this.restoreBackpack();this.onWindowBlur();if(import.meta.env.VITE_ENABLE_CRUISE_TEST==='1')this.renderer.domElement.dataset.leisure=JSON.stringify({seated:false,bagOnGround:false,ice:this.iceRemaining,doorActive:false});this.pushHudSnapshot();}
   private resetLeisure(){this.purchase?.shop.setDoor(0);this.purchase=null;this.leisureSeat=null;this.iceRemaining=0;if(this.ice)this.ice.root.visible=false;this.restoreBackpack();}
   private icePose(allow=false){const visible=this.iceRemaining>0&&(allow||this.leisureAvailable())&&!this.attendantSelected;if(!visible){if(this.ice)this.ice.root.visible=false;return;}this.ice??=createIceCream();if(this.ice.root.parent!==this.runner.rightArm)this.runner.rightArm.add(this.ice.root);this.ice.root.visible=true;this.ice.root.position.set(0,-.46,-.04);
    const lick=Math.pow(Math.max(0,Math.sin(this.elapsedTime*1.8)),12);this.runner.rightArm.rotation.set(1.10+.52*lick,0,-.25-.25*lick);this.ice.root.quaternion.copy(this.runner.rightArm.quaternion).invert();this.ice.scoop.scale.setScalar(Math.max(.06,this.iceRemaining/ICE_SECONDS)**.55);this.ice.scoop.position.y=.095+.037*this.ice.scoop.scale.x;}
@@ -1758,8 +1762,10 @@ export class LakelandEngine {
     const moving=p.t<2.8||pose.leaving&&!pose.done;this.stridePhase+=dt*(moving?5:0);this.runner.root.position.set(this.playerX,this.playerY,this.playerZ);this.runner.root.rotation.set(0,this.playerHeading,0);animateRunnerRig(this.runner,{stridePhase:this.stridePhase,speedMps:moving?1.2:0,isAirborne:false,isSliding:false,isGrinding:false,steerTilt:0,squashY:1,time:this.elapsedTime,dt,waterMode:'land'});
     if(pose.hasIce){this.iceRemaining=ICE_SECONDS;this.icePose(true);}
     if(pose.done){this.purchase=null;shop.setDoor(0);this.playerY=Math.max(.45,this.walkSurface(this.playerX,this.playerZ))+.025;this.onWindowBlur();this.setCallout('Ice cream');}
-   }else if(this.leisureSeat){const seat=this.leisureSeat,r=this.runner;r.root.position.set(seat.x,seat.ground,seat.z);r.root.rotation.set(0,seat.yaw,0);r.bodyPivot.position.y=seat.height+.19;r.bodyPivot.rotation.set(0,0,0);r.bodyPivot.scale.setScalar(1);r.flightSuit.visible=false;for(const leg of [r.leftLeg,r.rightLeg])leg.rotation.set(1.50,0,0);for(const k of r.knees)k.rotation.set(-1.50,0,0);r.leftArm.rotation.set(.65,0,-.09);r.rightArm.rotation.set(.65,0,.09);r.headGroup.rotation.set(0,0,0);this.icePose(true);}
-   this.exploreSpeed=0;this.runner.root.visible=true;this.sound.setGameplayState(true,0,false);this.updateChaseCamera(dt,0);this.hudThrottleTimer+=dt;if(this.hudThrottleTimer>=.08){this.hudThrottleTimer=0;this.pushHudSnapshot();}
+   }else if(this.leisureSeat){const seat=this.leisureSeat,r=this.runner;r.root.position.set(seat.x,seat.ground,seat.z);r.root.rotation.set(0,seat.yaw,0);r.bodyPivot.position.y=seat.height+.12;r.bodyPivot.rotation.set(0,0,0);r.bodyPivot.scale.setScalar(1);r.flightSuit.visible=false;for(const leg of [r.leftLeg,r.rightLeg])leg.rotation.set(1.50,0,0);for(const k of r.knees){k.rotation.set(-1.50,0,0);k.scale.y=1.27;}r.leftArm.rotation.set(.65,0,-.09);r.rightArm.rotation.set(.65,0,.09);r.headGroup.rotation.set(0,0,0);this.icePose(true);}
+   this.exploreSpeed=0;this.runner.root.visible=true;
+    if(import.meta.env.VITE_ENABLE_CRUISE_TEST==='1')this.renderer.domElement.dataset.leisure=JSON.stringify({seated:!!this.leisureSeat,bagOnGround:this.runner.backpack.parent===this.runner.root,ice:this.iceRemaining,doorActive:!!this.purchase});
+    this.sound.setGameplayState(true,0,false);this.updateChaseCamera(dt,0);this.hudThrottleTimer+=dt;if(this.hudThrottleTimer>=.08){this.hudThrottleTimer=0;this.pushHudSnapshot();}
   }
   private updatePlaying(dt: number): void {
     if(this.iceRemaining>0&&!this.purchase)this.iceRemaining=consumeIce(this.iceRemaining,dt);
@@ -2037,10 +2043,9 @@ export class LakelandEngine {
     if(roaming&&this.isGrounded&&!inWater){
       this.runner.root.updateMatrixWorld(true);
       let lift=0;
-      for(const leg of [this.runner.leftLeg,this.runner.rightLeg]){
-        const shoe=leg.children[1];if(!shoe)continue;
+      for(const shoe of this.runner.footAnchors){
         for(const x of [-.07,.07])for(const z of [-.125,.125]){
-          const p=shoe.localToWorld(new THREE.Vector3(x,-.055,z));
+          const p=shoe.localToWorld(new THREE.Vector3(x,-.69,z));
           lift=Math.max(lift,this.walkSurface(p.x,p.z)+.025-p.y);
         }
       }
