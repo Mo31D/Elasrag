@@ -38,3 +38,9 @@ export function solveArm(target:Vec3,pole:Vec3,a=.205,b=.238){
 }
 export function nearestSeat(seats:readonly Seat[],x:number,z:number,y:number){let best:Seat|undefined,dist=2.2;for(const s of seats){const p=seatFront(s),d=Math.hypot(x-p.x,z-p.z);if(d<dist&&Math.abs(y-s.ground)<.8){best=s;dist=d;}}return best;}
 export const consumeIce=(remaining:number,dt:number)=>Math.max(0,remaining-Math.max(0,dt));
+
+// The target is the SCOOP surface at the lips, not the wrist or the cone tip.
+export function iceGripTarget(mouth:Vec3,fraction:number,up:Vec3):[number,number,number]{
+ const radius=.065*fraction,center=.095+.037*fraction;
+ return [mouth[0]-up[0]*center,mouth[1]-up[1]*center,mouth[2]-radius-.004-up[2]*center];
+}

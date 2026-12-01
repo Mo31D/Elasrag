@@ -8,7 +8,7 @@ import {createRowBoats,animateBoat,seatAvatar,disposeBoats,type RowBoat} from '.
 import {WaterRipples} from './waterRipples';
 import {WaterheadLife} from './waterheadLife';
 import {createIceCream,reachHand,type PicnicShop} from './leisure';
-import {nearestSeat,seatFront,purchasePose,consumeIce,ICE_SECONDS,seatingPose,SEAT_SECONDS,smooth,lickAmount,type Seat} from '../game/leisure';
+import {nearestSeat,seatFront,purchasePose,consumeIce,ICE_SECONDS,seatingPose,SEAT_SECONDS,smooth,lickAmount,iceGripTarget,type Seat} from '../game/leisure';
 import {cruiseDeck,CRUISE_CAPTAIN,CRUISE_PASSENGER} from '../game/waterheadLife';
 import {AnimalPlayer,sheepActor,type AnimalActor} from './animalPlayer';
 import {animalCameraFollow,ANIMAL_ORBIT_HOLD,ANIMALS,turnTowards} from '../game/animalMotion';
@@ -295,6 +295,8 @@ export class LakelandEngine {
   private seatTransition:{time:number;standing:boolean;x:number;y:number;z:number;yaw:number}|null=null;
   private purchase:{shop:PicnicShop;t:number;x:number;z:number;y:number}|null=null;
   private iceRemaining=0;
+  private iceContactError=Infinity;
+  private iceLick=0;
   private ice:ReturnType<typeof createIceCream>|null=null;
   private cruiseRide:{mode:'passenger'|'captain';x:number;z:number;y:number;heading:number;lastYaw:number}|null=null;
   private slideTimer = 0;
@@ -1756,7 +1758,7 @@ export class LakelandEngine {
    else{const seat=this.nearbySeat();if(!seat)return;this.leisureSeat=seat;this.seatTransition={time:0,standing:false,x:this.playerX,y:this.playerY,z:this.playerZ,yaw:this.playerHeading};this.exploreFirst=false;this.explorePitch=0;}
    this.onWindowBlur();this.playerVy=0;this.exploreSpeed=0;this.pushHudSnapshot();
   }
-  private restoreBackpack(){if(!this.runner)return;this.runner.bodyPivot.add(this.runner.backpack);this.runner.backpack.position.set(0,0,0);this.runner.backpack.rotation.set(0,0,0);this.runner.scarfTail.visible=!this.attendantSelected;for(const k of this.runner.knees){k.rotation.set(0,0,0);k.scale.setScalar(1);}for(const elbow of this.runner.elbows)elbow.rotation.set(0,0,0);}
+  private restoreBackpack(){if(!this.runner)return;this.runner.bodyPivot.add(this.runner.backpack);this.runner.backpack.position.set(0,0,0);this.runner.backpack.rotation.set(0,0,0);this.runner.backpackHarness.scale.set(1,1,1);this.runner.backpackHarness.position.set(0,0,0);this.runner.scarfTail.visible=!this.attendantSelected;for(const k of this.runner.knees){k.rotation.set(0,0,0);k.scale.setScalar(1);}for(const elbow of this.runner.elbows)elbow.rotation.set(0,0,0);}
   private standFromSeat(){
    const seat=this.leisureSeat;if(!seat||this.seatTransition)return;
    this.seatTransition={time:SEAT_SECONDS,standing:true,x:seat.x,y:seat.ground,z:seat.z,yaw:seat.yaw};this.onWindowBlur();this.pushHudSnapshot();
@@ -1767,17 +1769,19 @@ export class LakelandEngine {
    if(!visible){if(this.ice)this.ice.root.visible=false;return;}
    const r=this.runner;this.ice??=createIceCream();const elbow=r.elbows[1];
    if(this.ice.root.parent!==elbow)elbow.add(this.ice.root);
-   const lick=serving?0:lickAmount(this.elapsedTime);
-   this.ice.root.visible=true;this.ice.root.position.set(0,-.238,-.045);
+   const lick=serving?0:lickAmount(this.elapsedTime);this.iceLick=lick;
+   this.ice.root.visible=true;this.ice.root.position.set(0,-.238,0);
    const fraction=Math.max(.04,this.iceRemaining/ICE_SECONDS)**.5;
    this.ice.scoop.scale.setScalar(fraction);this.ice.scoop.position.y=.095+.037*fraction;
-   // A serving reach or a continuous hand-to-mouth arc, constrained by actual limb lengths.
+   // Set head pose before computing the actual lip position.
+   r.headGroup.rotation.x=lick*.10;
    const mouth=new THREE.Vector3(0,-.075,-.102).applyQuaternion(r.headGroup.quaternion).add(r.headGroup.position);
+   const up=new THREE.Vector3(0,1,0).applyQuaternion(r.bodyPivot.quaternion.clone().invert());
    const rest=new THREE.Vector3(.20,.22,serving?-.36:-.29);
-   const bite=mouth.clone().add(new THREE.Vector3(.018,-(.12+.065*fraction),-.055));
-   const target=rest.lerp(bite,lick);reachHand(r,1,target);
+   const bite=new THREE.Vector3(...iceGripTarget([mouth.x,mouth.y,mouth.z],fraction,[up.x,up.y,up.z]));
+   const hand=reachHand(r,1,rest.lerp(bite,lick));
    this.ice.root.quaternion.copy(r.bodyPivot.quaternion).multiply(r.rightArm.quaternion).multiply(elbow.quaternion).invert();
-   r.headGroup.rotation.x=lick*.12;
+   this.iceContactError=Math.abs(hand.addScaledVector(up,this.ice.scoop.position.y).distanceTo(mouth)-.065*fraction);
   }
   private applySeatPose(dt:number){
    const seat=this.leisureSeat!,r=this.runner,tr=this.seatTransition;
@@ -1789,21 +1793,25 @@ export class LakelandEngine {
    const a=pose.approach;
    this.playerX=lerp(lerp(from.x,front.x,a),seat.x,pose.sit);this.playerZ=lerp(lerp(from.z,front.z,a),seat.z,pose.sit);
    this.playerY=lerp(from.y,seat.ground,Math.max(pose.approach,pose.sit));
-   this.playerHeading=from.yaw+turn*pose.turn;this.exploreYaw=seat.yaw;
+   this.playerHeading=from.yaw+turn*pose.turn;
+   if(tr&&tr.time<.05&&!tr.standing)this.exploreYaw=seat.yaw+Math.PI*.72;
    r.root.position.set(this.playerX,this.playerY,this.playerZ);r.root.rotation.set(0,this.playerHeading,0);
    const walking=tr&&tr.time<.75&&!tr.standing;
    if(walking){this.stridePhase+=dt*6;animateRunnerRig(r,{stridePhase:this.stridePhase,speedMps:1.2,isAirborne:false,isSliding:false,isGrinding:false,steerTilt:0,squashY:1,time:this.elapsedTime,dt,waterMode:'land'});}
    else{
-    r.bodyPivot.position.y=lerp(.84,seat.height+.12,pose.sit);r.bodyPivot.rotation.set(Math.sin(pose.sit*Math.PI)*.22,0,0);r.bodyPivot.scale.setScalar(1);r.flightSuit.visible=false;r.headGroup.rotation.set(0,0,0);
-    for(const leg of [r.leftLeg,r.rightLeg])leg.rotation.set(1.50*pose.sit,0,0);
-    for(const k of r.knees){k.rotation.set(-1.50*pose.sit,0,0);k.scale.y=lerp(1,1.27,pose.sit);}
+    r.bodyPivot.position.y=lerp(.84,seat.height+.17,pose.sit);r.bodyPivot.rotation.set(Math.sin(pose.sit*Math.PI)*.22,0,0);r.bodyPivot.scale.setScalar(1);r.flightSuit.visible=false;r.headGroup.rotation.set(0,0,0);
+    for(const leg of [r.leftLeg,r.rightLeg])leg.rotation.set(1.18*pose.sit,0,0);
+    const foot=seatFront(seat,.39),footGround=Math.max(.45,this.walkSurface(foot.x,foot.z));
+    const shin=Math.max(1,Math.min(1.4,(seat.ground+seat.height+.17-.08-.30*Math.cos(1.18)-footGround)/.396));
+    for(const k of r.knees){k.rotation.set(-1.18*pose.sit,0,0);k.scale.y=lerp(1,shin,pose.sit);}
     r.leftArm.rotation.set(.45*pose.sit,0,-.09);r.rightArm.rotation.set(.45*pose.sit,0,.09);for(const elbow of r.elbows)elbow.rotation.set(-.55*pose.sit,0,0);
    }
    if(pose.bag>0){
     if(r.backpack.parent!==r.root)r.root.add(r.backpack);
     // Sweep the pack around the left shoulder; once placed, it stays at a fixed world position.
-    const k=pose.bag;r.backpack.position.set(-.47*Math.sin(Math.PI*k)+.26*k,lerp(.84,.12,k)+.14*Math.sin(Math.PI*k),lerp(0,-.30,k)-.85*pose.sit);
-    r.backpack.rotation.set(0,Math.PI*k,0);r.scarfTail.visible=false;
+    const k=pose.bag,drop=seatFront(seat,1.15),dropY=Math.max(.45,this.walkSurface(drop.x,drop.z));
+    r.backpack.position.set(-.47*Math.sin(Math.PI*k)+.26*k,lerp(.84,dropY-this.playerY+.11,k)+.14*Math.sin(Math.PI*k),lerp(0,-.30,k)-.85*pose.sit);
+    r.backpack.rotation.set(0,Math.PI*k,0);r.backpackHarness.scale.z=lerp(1,.32,k);r.backpackHarness.position.z=.17*k;r.scarfTail.visible=false;
     if(k<.999){const local=r.backpack.position.clone().add(new THREE.Vector3(-.04,.43,.12));local.sub(r.bodyPivot.position);reachHand(r,0,local);}
    }else if(r.backpack.parent!==r.bodyPivot)this.restoreBackpack();
    this.icePose(true);
@@ -1822,7 +1830,7 @@ export class LakelandEngine {
     if(pose.done){this.purchase=null;shop.setDoor(0);shop.setService(0,false);this.playerY=Math.max(.45,this.walkSurface(this.playerX,this.playerZ))+.025;this.onWindowBlur();this.setCallout('Ice cream');}
    }else if(this.leisureSeat)this.applySeatPose(dt);
    this.exploreSpeed=0;this.runner.root.visible=true;
-   if(import.meta.env.VITE_ENABLE_CRUISE_TEST==='1')this.renderer.domElement.dataset.leisure=JSON.stringify({seated:!!this.leisureSeat&&!this.seatTransition,bagOnGround:!!this.leisureSeat&&!this.seatTransition&&this.runner.backpack.parent===this.runner.root,ice:this.iceRemaining,doorActive:!!this.purchase,transition:!!this.seatTransition});
+   if(import.meta.env.VITE_ENABLE_CRUISE_TEST==='1')this.renderer.domElement.dataset.leisure=JSON.stringify({seated:!!this.leisureSeat&&!this.seatTransition,bagOnGround:!!this.leisureSeat&&!this.seatTransition&&this.runner.backpack.parent===this.runner.root,ice:this.iceRemaining,doorActive:!!this.purchase,transition:!!this.seatTransition,iceContactError:this.iceContactError,iceLick:this.iceLick});
    this.sound.setGameplayState(true,0,false);this.updateChaseCamera(dt,0);this.hudThrottleTimer+=dt;if(this.hudThrottleTimer>=.08){this.hudThrottleTimer=0;this.pushHudSnapshot();}
   }
   private updatePlaying(dt: number): void {
@@ -2266,7 +2274,7 @@ export class LakelandEngine {
         this.playerZ - Math.cos(lookHeading));
       return;
     }
-    const backDist = roaming ? (this.cruiseRide?.mode==='captain'?24:this.cruiseRide?7:this.busService?.mode?10:this.parasail?13:this.occupiedBoat?6.8:this.flying?7.2:5.4) : 5.2 + (speedMps / 32) * 1.4;
+    const backDist = roaming ? (this.leisureSeat?3.7:this.cruiseRide?.mode==='captain'?24:this.cruiseRide?7:this.busService?.mode?10:this.parasail?13:this.occupiedBoat?6.8:this.flying?7.2:5.4) : 5.2 + (speedMps / 32) * 1.4;
     const dropFactor = this.skyDropTimer > 0 ? this.skyDropTimer / 0.85 : 0;
     const height = 2.45 + dropFactor * dropFactor * 14.0;
 
@@ -2280,7 +2288,7 @@ export class LakelandEngine {
       const pitch=THREE.MathUtils.clamp(this.explorePitch,-.65,.65);
       desiredX=this.playerX-fx*backDist*Math.cos(pitch);
       desiredZ=this.playerZ-fz*backDist*Math.cos(pitch);
-      desiredY=this.playerY+(this.cruiseRide?.mode==='captain'?12:this.cruiseRide?2.5:this.busService?.mode?5.0:this.parasail?4.5:this.occupiedBoat?2.8:this.flying?3.1:2.0)-backDist*Math.sin(pitch);
+      desiredY=this.playerY+(this.leisureSeat?1.8:this.cruiseRide?.mode==='captain'?12:this.cruiseRide?2.5:this.busService?.mode?5.0:this.parasail?4.5:this.occupiedBoat?2.8:this.flying?3.1:2.0)-backDist*Math.sin(pitch);
       // Use the same real roof envelope for camera clearance. The sweep samples
       // every 12cm instead of skipping large portions of the camera boom.
       const origin={x:this.playerX,y:this.playerY+1.5,z:this.playerZ};
@@ -2288,7 +2296,7 @@ export class LakelandEngine {
       desiredX=origin.x+(desiredX-origin.x)*safe;desiredY=origin.y+(desiredY-origin.y)*safe;desiredZ=origin.z+(desiredZ-origin.z)*safe;
     }
     // Avoid a giant close-up of the avatar when a wall forces the camera inward.
-    if(roaming&&Math.hypot(desiredX-this.playerX,desiredZ-this.playerZ)<1.9){this.runner.root.visible=false;}
+    if(roaming&&!this.leisureSeat&&Math.hypot(desiredX-this.playerX,desiredZ-this.playerZ)<1.9){this.runner.root.visible=false;}
     const terrainAtCam=this.region.isInWater(desiredX,desiredZ)?0:Math.max(.5,this.walkSurface(desiredX,desiredZ));
     desiredY=Math.max(terrainAtCam+(roaming?.65:1.4),desiredY);
 
@@ -2297,7 +2305,7 @@ export class LakelandEngine {
     if(roaming)this.camPos.set(desiredX,desiredY,desiredZ);
     else this.camPos.lerp(_v1.set(desiredX, desiredY, desiredZ), damp);
     this.camLook.lerp(
-      _v2.set(this.playerX + fx * (roaming ? 2.8 : 15), this.playerY + (this.waterMode==='swimming'?.95:this.occupiedBoat ? .8 : 1.6) + (roaming ? Math.tan(this.explorePitch)*2.8 : 0), this.playerZ + fz * (roaming ? 2.8 : 15)),
+      _v2.set(this.playerX + fx * (this.leisureSeat?0:roaming ? 2.8 : 15), this.playerY + (this.leisureSeat?1.05:this.waterMode==='swimming'?.95:this.occupiedBoat ? .8 : 1.6) + (roaming ? Math.tan(this.explorePitch)*2.8 : 0), this.playerZ + fz * (this.leisureSeat?0:roaming ? 2.8 : 15)),
       roaming ? 1 : 1 - Math.exp(-12 * dt),
     );
 

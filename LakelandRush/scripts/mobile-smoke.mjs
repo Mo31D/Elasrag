@@ -107,6 +107,8 @@ try{
    await page.screenshot({path:dir+'/picnic-seating-transition.png'});
    await page.waitForFunction(()=>{const d=JSON.parse(document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-leisure')||'{}');return d.seated&&d.bagOnGround&&d.ice>0;});
    await page.screenshot({path:dir+'/picnic-seated.png'});
+   await page.waitForFunction(()=>{const d=JSON.parse(document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-leisure')||'{}');return d.seated&&d.iceLick>.98&&d.iceContactError<.025;},{},{timeout:30000});
+   await page.screenshot({path:dir+'/picnic-lip-contact.png'});
    await page.getByRole('button',{name:'Stand up',exact:true}).click();
    await page.waitForFunction(()=>JSON.parse(document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-leisure')||'{}').transition===true);
    await page.waitForFunction(()=>{const d=JSON.parse(document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-leisure')||'{}');return d.seated===false&&d.bagOnGround===false;});

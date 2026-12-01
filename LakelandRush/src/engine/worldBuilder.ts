@@ -37,6 +37,7 @@ import {PET_JUNCTION_CHUNK,PET_JUNCTION_WALL_ID,PET_TREE_POINTS,petJunctionPavem
 import {PET_SHOP_ID} from '../geo/petShopPlan';
 import {roofFromGeometry,roofFromModel} from './roofCollision';
 import {wallCollider,type SolidCollider} from '../game/buildingCollision';
+import {isWaterheadShoreWall,shoreWallSection} from '../geo/waterheadShoreWall';
 import {lakeRoadWallRuns,WALL_HEIGHT,WALL_WIDTH,waterheadCarParkPavement,waterheadCarParkKerb} from '../geo/lakeRoadWalls';
 import { WATERHEAD_COFFEE_ID } from '../geo/coffeeShopPlan';
 import { buildSiteDetails } from './siteDetails';
@@ -996,10 +997,24 @@ export function buildChunkGroup(
        const t=k/count,u=(k+1)/count,a:[number,number]=[ax+(bx-ax)*t,az+(bz-az)*t],b:[number,number]=[ax+(bx-ax)*u,az+(bz-az)*u];
        const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;
        if(isPointInLake(lake,mx,mz))continue;
-       const y=Math.max(.45,surfaceGround(mx,mz)),top=y+h;
-       wallGeos.push(createOrientedBox(mx,y+(h-.18)/2,mz,width,h+.18,len/count+.01,yaw).toNonIndexed());
-       colliders.push(wallCollider(a,b,width,top,top));
-       grindSegments.push({ax:a[0],az:a[1],bx:b[0],bz:b[1],y:top});
+       if(chunk.key==='0_-1'&&isWaterheadShoreWall(w.id)){
+        const A=shoreWallSection(a[0],a[1],surfaceGround),B=shoreWallSection(b[0],b[1],surfaceGround);
+        const geo=new THREE.BoxGeometry(width,1,Math.hypot(b[0]-a[0],b[1]-a[1])+.01);
+        const pos=geo.attributes.position;
+        for(let v=0;v<pos.count;v++){
+         const t=pos.getZ(v)>0?1:0,section=t?B:A,yy=pos.getY(v)>0?section.top:section.base;
+         pos.setXYZ(v,pos.getX(v),yy,pos.getZ(v));
+        }
+        geo.rotateY(yaw);geo.translate(mx,0,mz);geo.computeVertexNormals();
+        const expanded=geo.toNonIndexed();geo.dispose();wallGeos.push(expanded);
+        colliders.push(wallCollider(a,b,width,A.top,B.top));
+        // A retaining lip is not a waist-high parkour/grind rail.
+       }else{
+        const y=Math.max(.45,surfaceGround(mx,mz)),top=y+h;
+        wallGeos.push(createOrientedBox(mx,y+(h-.18)/2,mz,width,h+.18,len/count+.01,yaw).toNonIndexed());
+        colliders.push(wallCollider(a,b,width,top,top));
+        grindSegments.push({ax:a[0],az:a[1],bx:b[0],bz:b[1],y:top});
+       }
       }
     }
   }

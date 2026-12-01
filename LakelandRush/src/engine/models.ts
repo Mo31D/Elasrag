@@ -13,6 +13,7 @@ export interface RunnerRig {
   scarfTail: THREE.Mesh;
   flightSuit: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   backpack:THREE.Group;
+  backpackHarness:THREE.Group;
   knees:THREE.Group[];
   elbows:THREE.Group[];
   footAnchors:THREE.Group[];
@@ -79,21 +80,22 @@ export function createRunnerModel(contactShadowMap: THREE.Texture): RunnerRig {
   line(backpack,packDark,[[-.13,.35,.373],[-.146,.22,.388],[-.108,.07,.373],[0,.041,.389],[.108,.07,.373],[.146,.22,.388],[.13,.35,.373]],.005);
   line(backpack,zip,[[0,.354,.402],[.006,.245,.414],[.008,.12,.405]],.005);
   box(backpack,silver,.013,.28,.419,.012,.026,.009);
+  const backpackHarness=new THREE.Group();backpack.add(backpackHarness);
   for(const s of [-1,1]){
     // Shoulder harness wraps over jacket to the front, hip belt and chest strap.
-    line(backpack,packBase,[[s*.132,.31,.155],[s*.136,.465,.078],[s*.143,.437,-.083],[s*.13,.27,-.147],[s*.123,.087,-.135],[s*.168,-.01,-.077]],.023);
-    line(backpack,webbing,[[s*.132,.31,.175],[s*.138,.465,.088],[s*.15,.435,-.101],[s*.139,.25,-.164],[s*.13,.08,-.149]],.012);
+    line(backpackHarness,packBase,[[s*.132,.31,.155],[s*.136,.465,.078],[s*.143,.437,-.083],[s*.13,.27,-.147],[s*.123,.087,-.135],[s*.168,-.01,-.077]],.023);
+    line(backpackHarness,webbing,[[s*.132,.31,.175],[s*.138,.465,.088],[s*.15,.435,-.101],[s*.139,.25,-.164],[s*.13,.08,-.149]],.012);
     ell(backpack,packBase,s*.172,.02,.225,.043,.122,.112);
     line(backpack,webbing,[[s*.175,.395,.245],[s*.135,.32,.375],[s*.11,.17,.411],[s*.14,.03,.367]],.011);
     line(backpack,webbing,[[s*.195,.24,.25],[s*.184,.23,.333],[s*.14,.2,.389]],.009);
     line(backpack,webbing,[[s*.192,.105,.24],[s*.181,.09,.33],[s*.145,.07,.377]],.009);
     box(backpack,buckles,s*.12,.173,.416,.039,.034,.018);
-    box(backpack,buckles,s*.139,.19,-.17,.036,.043,.018);
-    line(backpack,packBase,[[s*.14,-.055,.236],[s*.2,-.045,.105],[s*.19,-.046,-.052],[s*.10,-.045,-.126],[0,-.046,-.145]],.027);
+    box(backpackHarness,buckles,s*.139,.19,-.17,.036,.043,.018);
+    line(backpackHarness,packBase,[[s*.14,-.055,.236],[s*.2,-.045,.105],[s*.19,-.046,-.052],[s*.10,-.045,-.126],[0,-.046,-.145]],.027);
   }
-  line(backpack,webbing,[[-.14,.18,-.164],[0,.17,-.154],[.14,.18,-.164]],.009);
-  box(backpack,buckles,0,.17,-.165,.039,.027,.021);
-  box(backpack,buckles,0,-.045,-.155,.061,.039,.029);
+  line(backpackHarness,webbing,[[-.14,.18,-.164],[0,.17,-.154],[.14,.18,-.164]],.009);
+  box(backpackHarness,buckles,0,.17,-.165,.039,.027,.021);
+  box(backpackHarness,buckles,0,-.045,-.155,.061,.039,.029);
   line(backpack,webbing,[[-.05,.515,.226],[-.047,.558,.225],[.047,.558,.225],[.05,.515,.226]],.008);
   // Small loose adjustment strap replaces the old exaggerated flying scarf.
   // Keep its own mesh because the existing animation drives it independently.
@@ -197,7 +199,7 @@ export function createRunnerModel(contactShadowMap: THREE.Texture): RunnerRig {
     leftLeg,
     rightLeg,
     contactShadow,
-    scarfTail,flightSuit,backpack,knees,elbows,footAnchors,
+    scarfTail,flightSuit,backpack,backpackHarness,knees,elbows,footAnchors,
   };
 }
 
