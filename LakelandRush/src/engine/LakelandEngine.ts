@@ -198,6 +198,10 @@ export class LakelandEngine {
 
   private loadedChunks = new Map<string, BuiltChunkResult>();
   private loadingChunkKeys = new Set<string>();
+  private chunkTasks=new Map<string,Promise<void>>();
+  private routeLoading=false;
+  private contextLost=false;
+  private routeTokenModel:THREE.Group|null=null;
   private routePropsGroup = new THREE.Group();
   private ambientActorsGroup = new THREE.Group();
 
@@ -352,6 +356,7 @@ export class LakelandEngine {
       this.applyGraphicsPreset();
 
       this.container.appendChild(this.renderer.domElement);
+      this.renderer.domElement.addEventListener('webglcontextlost',this.onContextLost);
 
       this.scene = new THREE.Scene();
       this.fog = new THREE.FogExp2(0x9fb8c9, 0.0011);
@@ -731,7 +736,7 @@ export class LakelandEngine {
     if (!this.renderer) return;
     this.qualityTime=0;this.qualityFrames=0;
     const preset=this.settings.graphics,dpr=window.devicePixelRatio||1;
-    this.autoPixelRatio=Math.min(dpr,this.mobileDevice?1:1.5);
+    this.autoPixelRatio=Math.min(dpr,this.mobileDevice?.8:1.5);
     const ratio=this.isSoftwareGl?1:preset==='auto'?this.autoPixelRatio:preset==='low'?Math.min(dpr,.85):preset==='medium'?Math.min(dpr,1.25):Math.min(dpr,2);
     this.renderer.setPixelRatio(ratio);
     this.renderer.shadowMap.enabled=!this.isSoftwareGl&&preset!=='low'&&!(preset==='auto'&&this.mobileDevice);
@@ -743,7 +748,7 @@ export class LakelandEngine {
     this.qualityTime+=rawDt;this.qualityFrames++;
     if(this.qualityTime<3)return;
     const fps=this.qualityFrames/this.qualityTime;this.qualityTime=0;this.qualityFrames=0;
-    const cap=Math.min(window.devicePixelRatio||1,1.15);
+    const cap=Math.min(window.devicePixelRatio||1,.95);
     const next=Math.max(.7,Math.min(cap,this.autoPixelRatio+(fps<34?-.1:fps>55?.05:0)));
     if(Math.abs(next-this.autoPixelRatio)>.025){this.autoPixelRatio=next;this.renderer.setPixelRatio(next);}
   }
@@ -752,21 +757,29 @@ export class LakelandEngine {
     this.activeRoute = route;
     this.prevRecord = prevRecord;
     this.compiledRoute = compileRoutePolyline(route.waypoints);
-    this.prepareRoute(route, prevRecord);
-    void this.updateChunkStreaming(this.playerX, this.playerZ, true);
+    // Selecting a card must not allocate a second race or stream a different town.
+    this.clearRouteProps();
   }
 
-  public startRun(route: RouteDefinition, prevRecord?: RouteRecord): void {
+  public async startRun(route: RouteDefinition, prevRecord?: RouteRecord): Promise<void> {
+    if(this.routeLoading||this.disposed||this.contextLost)return;
+    this.routeLoading=true;
+    try{
     this.sound.unlock();
     this.sound.playUiClick();
     this.activeRoute = route;
     this.prevRecord = prevRecord;
     this.compiledRoute = compileRoutePolyline(route.waypoints);
     this.prepareRoute(route, prevRecord);
-    this.gameState = 'playing';
     this.skyDropTimer = route.mode === 'sprint' ? .85 : 0;
     this.keysHeld.clear();
-    void this.updateChunkStreaming(this.playerX, this.playerZ, true);
+    await this.updateChunkStreaming(this.playerX, this.playerZ, true);
+    if(this.disposed||this.contextLost)return;
+    this.playerY=Math.max(.5,this.walkSurface(this.playerX,this.playerZ),this.deckHeightAt(this.playerX,this.playerZ));
+    this.runner.root.position.set(this.playerX,this.playerY,this.playerZ);
+    this.gameState='playing';
+    this.pushHudSnapshot();
+    }finally{this.routeLoading=false;}
   }
 
   public setGameState(next: GameState): void {
@@ -1157,14 +1170,7 @@ export class LakelandEngine {
     this.actionCallout = '';
     this.calloutTimer = 0;
 
-    // Clear previous route props
-    while (this.routePropsGroup.children.length > 0) {
-      this.routePropsGroup.remove(this.routePropsGroup.children[0]);
-    }
-    this.obstacles = [];
-    this.tokens = [];
-    for(const v of this.traffic)v.bus?.dispose();
-    this.traffic = [];
+    this.clearRouteProps();
     this.sheep = [];
 
     const startSample = sampleCompiledRoute(this.compiledRoute, 0);
@@ -1190,6 +1196,20 @@ export class LakelandEngine {
     this.pushHudSnapshot();
   }
 
+  private clearRouteProps(){
+    // Bus models own their geometry, materials and textures; release them first.
+    for(const v of this.traffic)v.bus?.dispose();
+    const geos=new Set<THREE.BufferGeometry>(),mats=new Set<THREE.Material>();
+    const collect=(o:THREE.Object3D)=>{if(o instanceof THREE.Mesh){geos.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])mats.add(m);}};
+    this.routePropsGroup.traverse(collect);this.routeTokenModel?.traverse(collect);
+    this.routePropsGroup.clear();this.routeTokenModel=null;
+    geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());
+    this.obstacles=[];this.tokens=[];this.traffic=[];
+  }
+  private raceToken(){
+    this.routeTokenModel??=createCairnTokenModel();
+    return this.routeTokenModel.clone(true);
+  }
   private populateSprintCourse(): void {
     const total = this.compiledRoute.totalLength;
     let oid = 1;
@@ -1257,7 +1277,7 @@ export class LakelandEngine {
         });
         for (let k = -1; k <= 2; k++) {
           const ts = sampleCompiledRoute(this.compiledRoute, dist + k * 5);
-          const tok = createCairnTokenModel();
+          const tok = this.raceToken();
           const ty = Math.max(0.5, this.region.getTerrainHeight(ts.x, ts.z)) + 1.2;
           tok.position.set(ts.x + ts.rx * lane, ty, ts.z + ts.rz * lane);
           this.routePropsGroup.add(tok);
@@ -1289,7 +1309,7 @@ export class LakelandEngine {
           mesh: arch,
           triggered: false,
         });
-        const tok = createCairnTokenModel();
+        const tok = this.raceToken();
         tok.position.set(s.x + s.rx * lane, yBase + 0.1, s.z + s.rz * lane);
         this.routePropsGroup.add(tok);
         this.tokens.push({ id: tid++, dist, laneOffset: lane, y: yBase + 0.1, mesh: tok, collected: false });
@@ -1313,7 +1333,7 @@ export class LakelandEngine {
           mesh: hurdle,
           triggered: false,
         });
-        const tok = createCairnTokenModel();
+        const tok = this.raceToken();
         tok.position.set(s.x + s.rx * lane, yBase + 1.55, s.z + s.rz * lane);
         this.routePropsGroup.add(tok);
         this.tokens.push({ id: tid++, dist, laneOffset: lane, y: yBase + 1.55, mesh: tok, collected: false });
@@ -1340,7 +1360,7 @@ export class LakelandEngine {
         for (let k = 1; k <= 3; k++) {
           const ts = sampleCompiledRoute(this.compiledRoute, dist + k * 4.5);
           const ty = Math.max(0.5, this.region.getTerrainHeight(ts.x, ts.z)) + 1.8 + (k === 2 ? 1.0 : 0.4);
-          const tok = createCairnTokenModel();
+          const tok = this.raceToken();
           tok.position.set(ts.x, ty, ts.z);
           this.routePropsGroup.add(tok);
           this.tokens.push({ id: tid++, dist: dist + k * 4.5, laneOffset: lane, y: ty, mesh: tok, collected: false });
@@ -1352,7 +1372,7 @@ export class LakelandEngine {
           const ts = sampleCompiledRoute(this.compiledRoute, td);
           const lane = (k - 1) * Math.min(2.4,raceWidth(this.compiledRoute,this.activeRoute.raceSegments,td,this.activeRoute.corridorHalfWidth)*.75);
           const ty = Math.max(0.5, this.region.getTerrainHeight(ts.x, ts.z)) + 0.3;
-          const tok = createCairnTokenModel();
+          const tok = this.raceToken();
           tok.position.set(ts.x + ts.rx * lane, ty, ts.z + ts.rz * lane);
           this.routePropsGroup.add(tok);
           this.tokens.push({ id: tid++, dist: td, laneOffset: lane, y: ty, mesh: tok, collected: false });
@@ -1381,7 +1401,7 @@ export class LakelandEngine {
     this.routePropsGroup.add(finArch);
 
     // British Left-Hand Traffic (Stagecoach Buses & Defenders)
-    const numVehicles = Math.max(6, Math.floor(total / 210));
+    const numVehicles = Math.min(this.mobileDevice?10:24,Math.max(6, Math.floor(total / 210)));
     for (let i = 0; i < numVehicles; i++) {
       const isBus = i % 3 === 0;
       const dir: 1 | -1 = i % 2 === 0 ? -1 : 1; // -1 oncoming on right side (UK LHT), +1 same direction on left
@@ -1412,7 +1432,7 @@ export class LakelandEngine {
     let tid = 1;
     for (const s of settlements) {
       const ty = Math.max(0.6, this.region.getTerrainHeight(s.x, s.z)) + 0.5;
-      const tok = createCairnTokenModel();
+      const tok = this.raceToken();
       tok.position.set(s.x, ty, s.z);
       tok.scale.setScalar(1.4);
       this.routePropsGroup.add(tok);
@@ -1428,22 +1448,29 @@ export class LakelandEngine {
     this.lastStreamingCheck=now;this.streamCenter=[cx,cz];
     const radius=this.chunkRadius();
     const tasks: Array<Promise<void>> = [];
+    const retention=this.mobileDevice?radius:radius+1;
+    // Evict before allocating a new region, not afterwards.
+    for(const [key,built] of this.loadedChunks){const [bx,bz]=key.split('_').map(Number);if(Math.abs(bx-cx)>retention||Math.abs(bz-cz)>retention){this.scene.remove(built.group);built.dispose();this.loadedChunks.delete(key);}}
+    this.region.evictDistantChunks(cx,cz,retention+1);
 
     const offsets:Array<[number,number]>=[];
     for(let dx=-radius;dx<=radius;dx++)for(let dz=-radius;dz<=radius;dz++)offsets.push([dx,dz]);
     offsets.sort((a,b)=>a[0]*a[0]+a[1]*a[1]-b[0]*b[0]-b[1]*b[1]);
     for(const [dx,dz] of offsets){
-        if(!immediate&&this.loadingChunkKeys.size>=3)break;
+        if(!immediate&&this.loadingChunkKeys.size>=2)break;
+        if(immediate&&this.mobileDevice&&tasks.length>=3)break;
         const kx = cx + dx;
         const kz = cz + dz;
         const key = `${kx}_${kz}`;
-        if (this.loadedChunks.has(key) || this.loadingChunkKeys.has(key)) continue;
+        if(this.loadedChunks.has(key))continue;
+        const existing=this.chunkTasks.get(key);if(existing){if(immediate)tasks.push(existing);continue;}
+        if(immediate&&this.mobileDevice&&tasks.length>=3)break;
 
         this.loadingChunkKeys.add(key);
         const task = this.region
           .ensureChunk(kx, kz)
           .then((chunkData) => {
-            if (this.disposed||Math.abs(kx-this.streamCenter[0])>this.chunkRadius()+1||Math.abs(kz-this.streamCenter[1])>this.chunkRadius()+1) return;
+            if (this.disposed||Math.abs(kx-this.streamCenter[0])>this.chunkRadius()+(this.mobileDevice?0:1)||Math.abs(kz-this.streamCenter[1])>this.chunkRadius()+(this.mobileDevice?0:1)) return;
             const built = buildChunkGroup(
               chunkData,
               this.region.terrain,
@@ -1456,8 +1483,9 @@ export class LakelandEngine {
             this.scene.add(built.group);
           })
           .finally(() => {
-            this.loadingChunkKeys.delete(key);
+            this.loadingChunkKeys.delete(key);this.chunkTasks.delete(key);
           });
+        this.chunkTasks.set(key,task);
         tasks.push(task);
     }
 
@@ -1474,7 +1502,7 @@ export class LakelandEngine {
 
     if (immediate && tasks.length > 0) {
       await Promise.all(tasks);
-    }
+    }else if(tasks.length){void Promise.allSettled(tasks);}
   }
 
   private scheduleNextFrame(): void {
@@ -1504,10 +1532,11 @@ export class LakelandEngine {
   }
 
   private tick(): void {
-    if (this.disposed) return;
+    if (this.disposed||this.contextLost) return;
     const now = performance.now();
     const rawDt = Math.max(0.001, (now - this.lastTimestamp) / 1000);
     this.lastTimestamp = now;
+    if(this.routeLoading){this.scheduleNextFrame();return;}
     const maxStep = this.isSoftwareGl ? 0.18 : 0.05;
     const dt = Math.min(rawDt, maxStep);
 
@@ -1525,6 +1554,7 @@ export class LakelandEngine {
 
     if (this.gameState === 'title') {
       this.updateTitleFlyover(dt);
+      void this.updateChunkStreaming(this.playerX,this.playerZ,false);
     } else if (this.gameState === 'playing') {
       // Sub-step physics at <= 0.04s so collisions never tunnel even on software WebGL
       const subSteps = Math.max(1, Math.ceil(dt / 0.04));
@@ -1905,6 +1935,8 @@ export class LakelandEngine {
     // 1. Cairn Tokens
     for (const tok of this.tokens) {
       if (tok.collected) continue;
+      tok.mesh.visible=Math.abs(tok.dist-this.routeDist)<220;
+      if(!tok.mesh.visible)continue;
       tok.mesh.rotation.y += dt * 2.4;
       const dx = tok.mesh.position.x - this.playerX;
       const dz = tok.mesh.position.z - this.playerZ;
@@ -1921,6 +1953,7 @@ export class LakelandEngine {
     }
 
     if (this.activeRoute.mode !== 'sprint') return;
+    for(const obs of this.obstacles)obs.mesh.visible=Math.abs(obs.dist-this.routeDist)<260;
 
     // 2. Parkour Hurdles, Sign Arches & Launch Ramps
     for (const obs of this.obstacles) {
@@ -2268,6 +2301,12 @@ export class LakelandEngine {
     this.touchAdvance=0;this.touchAccelerator=false;
   };
 
+  private onContextLost=(event:Event)=>{
+    event.preventDefault();this.contextLost=true;cancelAnimationFrame(this.frameId);clearTimeout(this.frameId);
+    this.sound.setGameplayState(false,0,false);
+    this.callbacks.onError('Graphics memory was interrupted. Reload the page to restart the 3D engine.');
+  };
+
   private onResize = () => {
     if (!this.renderer || !this.camera) return;
     const width = Math.max(1, this.container.clientWidth || window.innerWidth);
@@ -2325,6 +2364,8 @@ export class LakelandEngine {
       chunk.dispose();
     }
     this.loadedChunks.clear();
+    this.clearRouteProps();
+    this.renderer?.domElement.removeEventListener('webglcontextlost',this.onContextLost);
     this.disposeBuildingAssets();
     this.buildingSurfaces?.dispose();
     for (const texture of this.roofDetailMaps) texture.dispose();

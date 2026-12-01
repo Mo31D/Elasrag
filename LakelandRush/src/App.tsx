@@ -87,6 +87,8 @@ export default function App() {
 
   const [gameState, setGameState] = useState<GameState>('title');
   const [isReady, setIsReady] = useState(false);
+  const [routeLoading,setRouteLoading]=useState(false);
+  const routeLoadingRef=useRef(false);
   const [engineError, setEngineError] = useState<string | null>(null);
   const [selectedRoute, setSelectedRoute] = useState<RouteDefinition>(LAKELAND_ROUTES.find(route=>route.mode==='freeroam')??LAKELAND_ROUTES[0]);
   const [settings, setSettings] = useState<GameSettings>(loadInitialSettings);
@@ -139,12 +141,8 @@ export default function App() {
         setIsReady(true);
         const params = new URLSearchParams(window.location.search);
         if (params.get('autostart') === '1') {
-          document.body.dataset.state = 'playing';
-          setGameState('playing');
-          engine.startRun(
-            selectedRouteRef.current,
-            saveDataRef.current.records[selectedRouteRef.current.id],
-          );
+          routeLoadingRef.current=true;setRouteLoading(true);
+          void engine.startRun(selectedRouteRef.current,saveDataRef.current.records[selectedRouteRef.current.id]).then(()=>{document.body.dataset.state='playing';setGameState('playing');}).catch(e=>setEngineError(String(e))).finally(()=>{routeLoadingRef.current=false;setRouteLoading(false);});
         }
       },
       onError: (msg) => setEngineError(msg),
@@ -179,8 +177,9 @@ export default function App() {
   );
 
   const startRouteRun = useCallback(
-    (route: RouteDefinition) => {
-      if (!isReady || !engineRef.current) return;
+    async (route: RouteDefinition) => {
+      if (!isReady || !engineRef.current||routeLoadingRef.current) return;
+      routeLoadingRef.current=true;setRouteLoading(true);
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
       }
@@ -190,9 +189,10 @@ export default function App() {
       setIsPhotoMode(false);
       setLastResult(null);
       setSelectedRoute(route);
-      document.body.dataset.state = 'playing';
-      setGameState('playing');
-      engineRef.current.startRun(route, saveDataRef.current.records[route.id]);
+      try{await engineRef.current.startRun(route,saveDataRef.current.records[route.id]);
+        document.body.dataset.state='playing';setGameState('playing');
+      }catch(e){setEngineError(e instanceof Error?e.message:String(e));}
+      finally{routeLoadingRef.current=false;setRouteLoading(false);}
     },
     [isReady],
   );
@@ -364,13 +364,13 @@ export default function App() {
       />
 
       {/* Initial Terrain Loading Curtain */}
-      {!isReady && !engineError && (
+      {(!isReady||routeLoading) && !engineError && (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950 text-slate-100 p-6">
           <div className="font-display text-3xl font-extrabold tracking-tight text-white">
             LAKELAND RUSH
           </div>
           <p className="mt-2 text-sm text-slate-400">
-            Loading Windermere topography &amp; OpenStreetMap world chunks...
+            {routeLoading?'Preparing your route…':'Loading Windermere topography & OpenStreetMap world chunks…'}
           </p>
         </div>
       )}
@@ -380,6 +380,7 @@ export default function App() {
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950 text-slate-100 p-6 text-center">
           <h1 className="font-display text-2xl font-bold text-rose-400">3D Engine Unavailable</h1>
           <p className="mt-2 max-w-md text-sm text-slate-300">{engineError}</p>
+          <button type="button" onClick={()=>window.location.reload()} className="mt-5 rounded-xl bg-amber-400 px-5 py-3 font-bold text-slate-950">Reload game</button>
         </div>
       )}
 
@@ -396,7 +397,7 @@ export default function App() {
           weather={settings.weather}
           onChangeWeather={handleChangeWeather}
           saveData={saveData}
-          isReady={isReady}
+          isReady={isReady&&!routeLoading}
         />
       )}
 
