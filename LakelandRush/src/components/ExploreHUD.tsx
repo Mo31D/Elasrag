@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type PointerEvent} from 'react';
-import {Map,Menu,ArrowUp,ArrowDown,RotateCcw,Compass,Bird,ChevronsUp,UserRoundCog,Leaf,UserRound,Ship,ShipWheel,Square,LogOut,X,Navigation} from 'lucide-react';
+import {Map,Menu,ArrowUp,ArrowDown,RotateCcw,Compass,Bird,ChevronsUp,UserRoundCog,Leaf,UserRound,Ship,ShipWheel,Square,LogOut,X,Navigation,Info} from 'lucide-react';
 import type {GameHUDProps} from './GameHUD';
 import {floatingInput,floatingStickOrigin,EXPLORE_PACE_LABEL,type ExplorePace} from '../game/exploreControls';
 import navigation from '../data/ambleside-navigation.json';
@@ -66,6 +66,7 @@ export function ExploreHUD(p:GameHUDProps){
    {!hud.insideShop&&!hud.parasailing&&!hud.cruiseMode&&!hud.busMode&&!hud.animal&&!hud.leisureMode&&hud.waterMode!=='rowing'&&<button type="button" aria-label="Open 3D guide" className={control+' h-12 w-12 rounded-xl'} onClick={()=>{clear();p.onOpenGuide()}}><Navigation size={22}/></button>}
    <button type="button" aria-label="Pause and settings menu" onClick={p.onPause} className={control+' h-12 w-12 rounded-xl'}><Menu size={23}/></button></div>
   </div>
+  {hud.nearbyBusiness&&<button type="button" aria-label="Lakeside Picnic information" data-testid="business-info-button" onClick={()=>{clear();p.onOpenBusiness(hud.nearbyBusiness!)}} className="absolute top-[116px] left-3 pointer-events-auto flex items-center gap-2 rounded-xl border border-white/20 bg-slate-950/85 px-3 py-2 text-xs text-white shadow-lg"><Info size={17} className="text-cyan-200"/> Lakeside Picnic</button>}
   {p.waypoint&&!hud.insideShop&&!hud.parasailing&&<button type="button" aria-label="Clear waypoint" onClick={p.onClearWaypoint} className="absolute top-[112px] left-3 pointer-events-auto max-w-[65vw] rounded-lg bg-slate-950/75 px-2.5 py-1.5 text-left text-xs text-cyan-200"><span className="block truncate">◆ {p.waypoint.name} · {mapDistance({x:hud.playerX,z:hud.playerZ},p.waypoint)}</span><span className="text-[9px] opacity-70">Direct distance · tap to clear</span></button>}
   {hud.characterSwitch&&<button type="button" data-testid="character-switch" title={'Play as '+hud.characterSwitch.target} aria-label={'Play as '+hud.characterSwitch.target} className="pointer-events-auto absolute z-20 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-teal-200 bg-slate-950/85 text-teal-100 shadow-lg active:bg-teal-500" style={{left:hud.characterSwitch.x+'%',top:hud.characterSwitch.y+'%'}} onClick={()=>{clear();p.onSwitchCharacter()}}><UserRoundCog size={22}/></button>}
   {hud.animal&&<div className="absolute top-[116px] left-3 rounded-xl bg-slate-950/80 px-3 py-2 text-xs text-white"><strong>{hud.animal.label}</strong><div>{hud.animal.launch?'Taking off':hud.animal.landing?'Landing':hud.flying?'Flying':hud.animal.feeding?'Feeding':hud.animal.wet?'Swimming':'On land'}</div>{hud.animal.canFly&&<div className="mt-1 h-1 w-24 rounded bg-white/20"><div className="h-full rounded bg-teal-300" style={{width:(100*hud.animal.energy)+'%'}}/></div>}</div>}
@@ -112,6 +113,6 @@ export function ExploreHUD(p:GameHUDProps){
     {!hud.leisureMode&&!hud.cruiseMode&&!hud.parasailing&&!hud.animal&&touch&&!hud.busMode&&!hud.insideShop&&!hud.flying&&hud.waterMode!=='swimming'&&hud.waterMode!=='rowing'&&<button type="button" aria-label="Jump (tap twice for double jump)" className={control+' h-16 w-16'} onPointerDown={e=>{if(e.button!==0)return;e.preventDefault();p.onTouchJump()}} onClick={e=>{if(e.detail===0)p.onTouchJump()}}><ArrowUp size={26}/></button>}
    </div>
   </div>
-  <div className="absolute bottom-1 left-1/2 -translate-x-1/2 text-[9px] text-white/50">V70</div>
+  <div className="absolute bottom-1 left-1/2 -translate-x-1/2 text-[9px] text-white/50">V71</div>
  </div>;
 }

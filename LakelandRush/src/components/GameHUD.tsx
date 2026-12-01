@@ -43,6 +43,7 @@ export interface GameHUDProps {
   onTouchSlide: () => void;
   onOpenMap: () => void;
   onOpenGuide:()=>void;
+  onOpenBusiness:(id:string)=>void;
   onFlightBoost:(n:number)=>void;
   onTouchAdvance: (value: number) => void;
   onToggleExplorePace: () => void;

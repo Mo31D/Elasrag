@@ -35,7 +35,7 @@ export function createPicnicShop(model:THREE.Object3D,b:{cx:number;cz:number;pts
  vendor.visible=true;
  const handed=createIceCream();serving.add(handed.root);handed.root.position.set(0,-.45,-.04);handed.root.visible=false;
  const seats:Seat[]=[1.81,6.845].map((u,i)=>({...f.at(u,-.61),id:'picnic-'+i,ground:base,height:.52,yaw:f.yaw+Math.PI}));
- return {group,frame:f,base,seats,setDoor(open:number){leaves[0].rotation.y=open*1.35;leaves[1].rotation.y=-open*1.35;},setService(progress:number,hasIce:boolean){serving.rotation.x=progress*1.22;handed.root.visible=progress>.1&&!hasIce;handed.root.rotation.x=-serving.rotation.x;},dispose(){handed.dispose();owned.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());group.removeFromParent();}};
+ return {model,group,frame:f,base,seats,setDoor(open:number){leaves[0].rotation.y=open*1.35;leaves[1].rotation.y=-open*1.35;},setService(progress:number,hasIce:boolean){serving.rotation.x=progress*1.22;handed.root.visible=progress>.1&&!hasIce;handed.root.rotation.x=-serving.rotation.x;},dispose(){handed.dispose();owned.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());group.removeFromParent();}};
 }
 export function createIceCream(){const root=new THREE.Group(),a=new THREE.MeshStandardMaterial({color:0xc58a49}),b=new THREE.MeshStandardMaterial({color:0xffe6b2});const cone=new THREE.Mesh(new THREE.ConeGeometry(.048,.17,16),a),scoop=new THREE.Mesh(new THREE.SphereGeometry(.065,16,12),b);cone.rotation.z=Math.PI;cone.position.y=.045;scoop.position.y=.132;root.add(cone,scoop);root.visible=false;return {root,scoop,dispose(){root.removeFromParent();cone.geometry.dispose();scoop.geometry.dispose();a.dispose();b.dispose();}};}
 

@@ -8,8 +8,8 @@ import navigation from '../data/ambleside-navigation.json';
 const btn='pointer-events-auto inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-slate-950/90 px-3 text-xs font-medium text-white active:bg-slate-700';
 const input='w-full min-w-0 rounded-lg border border-white/15 bg-slate-800/90 px-3 py-2.5 text-sm text-white placeholder:text-slate-400';
 const curated=navigation.stops.map(s=>({...fromStop(s),x:s.spawn[0],z:s.spawn[1]}));
-type Props={engine:LakelandEngine;player:MapTarget;initial?:{from:MapTarget;to:MapTarget;mode:GuideMode}|null;onClose:(keep:boolean)=>void;onFollow:(target:MapTarget)=>void};
-export function GuideOverlay({engine,player,initial,onClose,onFollow}:Props){
+type Props={engine:LakelandEngine;player:MapTarget;initial?:{from:MapTarget;to:MapTarget;mode:GuideMode}|null;onClose:(keep:boolean)=>void;onFollow:(target:MapTarget)=>void;onBusiness:(id:string)=>void};
+export function GuideOverlay({engine,player,initial,onClose,onFollow,onBusiness}:Props){
  const [from,setFrom]=useState<MapTarget>(initial?.from??player),[to,setTo]=useState<MapTarget|null>(initial?.to??null),[mode,setMode]=useState<GuideMode>(initial?.mode??'walk');
  const [query,setQuery]=useState(''),[searchField,setSearchField]=useState<'from'|'to'|null>(null),[pick,setPick]=useState<'from'|'to'|null>(null);
  const [route,setRoute]=useState<GuideRoute|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[copied,setCopied]=useState(false),[steps,setSteps]=useState(false),[speed,setSpeed]=useState(24);
@@ -40,7 +40,7 @@ export function GuideOverlay({engine,player,initial,onClose,onFollow}:Props){
   if(other){const a=Math.hypot(last.x-other.x,last.y-other.y),b=Math.hypot(e.clientX-other.x,e.clientY-other.y);if(a>8&&b>8)engine.guideZoom(a/b);}
   else if(origin.current?.moved){if(e.shiftKey)engine.guideRotate(-dx*.008);else engine.guidePan(dx,dy);}
  }
- function up(e:PointerEvent<HTMLDivElement>){const o=origin.current;gestures.current.delete(e.pointerId);if(gestures.current.size===0){origin.current=null;if(o&&!o.moved&&pick){const p=engine.guidePick(e.clientX,e.clientY);if(p)choose({id:'pin-'+p.join(','),name:'Map pin',x:p[0],z:p[1]},pick);}}}
+ function up(e:PointerEvent<HTMLDivElement>){const o=origin.current;gestures.current.delete(e.pointerId);if(gestures.current.size===0){origin.current=null;if(o&&!o.moved){if(pick){const p=engine.guidePick(e.clientX,e.clientY);if(p)choose({id:'pin-'+p.join(','),name:'Map pin',x:p[0],z:p[1]},pick);}else{const id=engine.pickBusiness(e.clientX,e.clientY);if(id)onBusiness(id);}}}}
  async function share(){if(!to)return;const url=guideShare(from,to,mode,window.location.href);try{if(navigator.share){await navigator.share({title:'Lakeland 3D Guide',text:from.name+' → '+to.name,url});return;}await navigator.clipboard.writeText(url);setCopied(true);}catch{try{await navigator.clipboard.writeText(url);setCopied(true);}catch{setError('Sharing is unavailable in this browser.');}}}
  return <div className="fixed inset-0 z-30 pointer-events-none select-none" data-testid="guide-overlay">
   <div className="absolute inset-0 pointer-events-auto touch-none" data-testid="guide-gestures" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={e=>{gestures.current.delete(e.pointerId);origin.current=null;}} onWheel={e=>engine.guideZoom(Math.exp(Math.max(-120,Math.min(120,e.deltaY))*.004))}/>

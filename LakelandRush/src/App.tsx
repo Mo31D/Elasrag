@@ -8,6 +8,8 @@ import {findArrival,travelKeys,type MapTarget} from './geo/mapTravel';
 import type {WorldChunkData} from './types/game';
 import { GameHUD } from './components/GameHUD';
 import {GuideOverlay} from './components/GuideOverlay';
+import {BusinessPanel} from './components/BusinessPanel';
+import {BUSINESS_PROFILES,type BusinessProfile} from './data/businessProfiles';
 import {readGuideShare} from './geo/guideRouting';
 import { InteractiveMapModal } from './components/InteractiveMapModal';
 import { PauseAndPhotoModal } from './components/PauseAndPhotoModal';
@@ -102,6 +104,8 @@ export default function App() {
 
   const [showMapModal, setShowMapModal] = useState(false);
   const [showGuide,setShowGuide]=useState(false);
+  const [business,setBusiness]=useState<BusinessProfile|null>(null);
+  const [guideKey,setGuideKey]=useState(0);
   const [guideClosing,setGuideClosing]=useState(false);
   const [guideInitial,setGuideInitial]=useState(()=>readGuideShare(window.location.href));
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -189,7 +193,7 @@ export default function App() {
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
       }
-      setShowMapModal(false);setShowGuide(false);
+      setShowMapModal(false);setShowGuide(false);setBusiness(null);
       setShowSettingsModal(false);
       setShowTutorialModal(false);
       setIsPhotoMode(false);
@@ -254,6 +258,9 @@ export default function App() {
 
   const closeGuide=useCallback(async(keep=false)=>{if(guideClosing)return;setGuideClosing(true);try{await engineRef.current?.closeGuide(keep);}finally{setShowGuide(false);setGuideClosing(false);setGuideInitial(null);}},[guideClosing]);
   const openGuide=()=>{if(engineRef.current?.openGuide())setShowGuide(true);};
+  const closeBusiness=useCallback(()=>{engineRef.current?.setBusinessPanel(false);setBusiness(null);},[]);
+  const openBusiness=(id:string)=>{const profile=BUSINESS_PROFILES[id];if(!profile)return;engineRef.current?.setBusinessPanel(true);setBusiness(profile);};
+  const businessDirections=()=>{if(!business)return;const engine=engineRef.current;if(!engine)return;const from={id:'player',name:'Current location',x:hud.playerX,z:hud.playerZ};if(!showGuide&&!engine.openGuide())return;setGuideInitial({from,to:business.target,mode:'walk'});setGuideKey(k=>k+1);setShowGuide(true);closeBusiness();};
   const openTravelMap = () => {
     mapResume.current = gameState === 'playing';
     if (mapResume.current) handlePause();
@@ -293,6 +300,7 @@ export default function App() {
   // Global keyboard shortcuts (Title start, Pause, Restart, Mute)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if(business){if(e.code==='Escape'){e.preventDefault();closeBusiness();}return;}
       if(showGuide){if(e.code==='Escape'){e.preventDefault();void closeGuide(false);}return;}
       const anyModal = showMapModal || showSettingsModal || showTutorialModal;
       if (anyModal) {
@@ -331,7 +339,7 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
-    closeTravelMap,closeGuide,showGuide,
+    closeTravelMap,closeGuide,showGuide,business,closeBusiness,
     handlePause,
     handleResume,
     handleStartCurrentRun,
@@ -343,10 +351,10 @@ export default function App() {
 
   useEffect(()=>{
     const clearLook=()=>{const pointer=lookPointer.current;lookPointer.current=null;engineRef.current?.setAnimalLookHeld(false);const mount=mountRef.current;if(pointer&&mount?.hasPointerCapture(pointer.id))mount.releasePointerCapture(pointer.id);};
-    if(gameState!=='playing'||showGuide||showMapModal||showSettingsModal||showTutorialModal)clearLook();
+    if(gameState!=='playing'||business||showGuide||showMapModal||showSettingsModal||showTutorialModal)clearLook();
     window.addEventListener('blur',clearLook);document.addEventListener('visibilitychange',clearLook);
     return()=>{window.removeEventListener('blur',clearLook);document.removeEventListener('visibilitychange',clearLook);};
-  },[gameState,showGuide,showMapModal,showSettingsModal,showTutorialModal]);
+  },[gameState,business,showGuide,showMapModal,showSettingsModal,showTutorialModal]);
   return (
     <div className="relative w-full h-full overflow-hidden bg-slate-950">
       {/* Isolated WebGL Viewport */}
@@ -355,20 +363,20 @@ export default function App() {
         data-testid="game-canvas-mount"
         className="fixed inset-0 h-full w-full touch-none"
         onPointerDown={event => {
-          if (gameState !== 'playing' || showGuide || showMapModal || showSettingsModal || showTutorialModal || selectedRoute.mode !== 'freeroam' || lookPointer.current || (event.pointerType==='mouse'&&event.button!==0)) return;
+          if (gameState !== 'playing' || business || showGuide || showMapModal || showSettingsModal || showTutorialModal || selectedRoute.mode !== 'freeroam' || lookPointer.current || (event.pointerType==='mouse'&&event.button!==0)) return;
           event.currentTarget.setPointerCapture(event.pointerId);
           engineRef.current?.setAnimalLookHeld(true);
           lookPointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY,startX:event.clientX,startY:event.clientY,moved:false };
         }}
         onPointerMove={event => {
           const pointer = lookPointer.current;
-          if (gameState !== 'playing' || showGuide || showMapModal || showSettingsModal || showTutorialModal || pointer?.id !== event.pointerId) return;
+          if (gameState !== 'playing' || business || showGuide || showMapModal || showSettingsModal || showTutorialModal || pointer?.id !== event.pointerId) return;
           if(Math.hypot(event.clientX-pointer.startX,event.clientY-pointer.startY)>9)pointer.moved=true;
           engineRef.current?.rotateExploreView(event.clientX - pointer.x, event.clientY - pointer.y);
           pointer.x = event.clientX;
           pointer.y = event.clientY;
         }}
-        onPointerUp={event=>{const p=lookPointer.current;if(p?.id===event.pointerId){lookPointer.current=null;engineRef.current?.setAnimalLookHeld(false);if(!p.moved&&Math.hypot(event.clientX-p.startX,event.clientY-p.startY)<=9)engineRef.current?.selectAnimalAt(event.clientX,event.clientY);}}}
+        onPointerUp={event=>{const p=lookPointer.current;if(p?.id===event.pointerId){lookPointer.current=null;engineRef.current?.setAnimalLookHeld(false);if(!p.moved&&Math.hypot(event.clientX-p.startX,event.clientY-p.startY)<=9){const id=engineRef.current?.pickBusiness(event.clientX,event.clientY);if(id)openBusiness(id);else engineRef.current?.selectAnimalAt(event.clientX,event.clientY);}}}}
         onPointerCancel={event=>{if(lookPointer.current?.id===event.pointerId){lookPointer.current=null;engineRef.current?.setAnimalLookHeld(false);}}}
         onLostPointerCapture={event=>{if(lookPointer.current?.id===event.pointerId){lookPointer.current=null;engineRef.current?.setAnimalLookHeld(false);}}}
       />
@@ -412,7 +420,7 @@ export default function App() {
       )}
 
       {/* Active Gameplay HUD */}
-      {gameState === 'playing' && !showGuide && (
+      {gameState === 'playing' && !showGuide && !business && (
         <GameHUD
           hud={hud}
           waypoint={waypoint} onClearWaypoint={()=>{setWaypoint(null);engineRef.current?.clearGuideLine();}}
@@ -445,6 +453,7 @@ export default function App() {
           onTouchSlide={() => engineRef.current?.triggerTouchSlide()}
           onOpenMap={openTravelMap}
           onOpenGuide={openGuide}
+          onOpenBusiness={openBusiness}
           onFlightBoost={n=>engineRef.current?.setFlightBoost(n)}
           onTouchAdvance={value => engineRef.current?.setTouchAdvance(value)}
           onExploreHere={() => {
@@ -462,7 +471,8 @@ export default function App() {
         />
       )}
 
-      {showGuide&&engineRef.current&&<GuideOverlay engine={engineRef.current} player={{id:'player',name:'Current location',x:hud.playerX,z:hud.playerZ}} initial={guideInitial} onClose={keep=>void closeGuide(keep)} onFollow={target=>{setWaypoint(target);void closeGuide(true);}}/>}
+      {showGuide&&engineRef.current&&<GuideOverlay key={guideKey} onBusiness={openBusiness} engine={engineRef.current} player={{id:'player',name:'Current location',x:hud.playerX,z:hud.playerZ}} initial={guideInitial} onClose={keep=>void closeGuide(keep)} onFollow={target=>{setWaypoint(target);void closeGuide(true);}}/>}
+      {business&&<BusinessPanel profile={business} onClose={closeBusiness} onDirections={businessDirections} canBuy={!showGuide&&!!hud.canBuyIce} onVirtualBuy={()=>{closeBusiness();engineRef.current?.leisureAction('buy');}}/>}
       {guideClosing&&<div className="fixed inset-0 z-40 bg-slate-950/70 flex items-center justify-center text-white">Returning to your location…</div>}
       {/* Pause & Photo Mode Modal */}
       {gameState === 'paused' && !showSettingsModal && !showMapModal && (

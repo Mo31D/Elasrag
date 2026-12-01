@@ -268,6 +268,7 @@ export interface HudSnapshot {
   insideShop?: boolean;
   flying?: boolean;
   flightBoost?:number;
+  nearbyBusiness?:string;
   waterMode?:'land'|'swimming'|'rowing';
   leisureMode?:'buying'|'seated';
   canBuyIce?:boolean;
