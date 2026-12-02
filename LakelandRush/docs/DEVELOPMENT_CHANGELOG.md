@@ -1,9 +1,9 @@
 # Browser development changelog
 
-## V74 candidate · 2 December 2026
+## V74 · 2 December 2026 · source commit `1aa3e9130b398080c2dae269c53c808a2864bb62`
 
 - Corrected overlapping local-map touch targets by choosing the nearest visible marker centre for a pointer click while preserving the existing enlarged touch area. Keyboard and assistive clicks still select the focused marker. This resolves [LW-006](ISSUE_REGISTER.md) in local Chromium; the default mobile map remains visually dense.
-- Added a smoke regression that taps the Lakeside Picnic circle centre and checks assistive activation. TypeScript, 39 Node tests, normal build and full flagged mobile smoke passed locally. Production publication is pending.
+- Added a smoke regression that taps the Lakeside Picnic circle centre and checks assistive activation. TypeScript, 39 Node tests, normal build and full flagged mobile smoke passed locally. The [publication workflow](https://github.com/Mo31D/Elasrag/actions/runs/46932939607), [mobile smoke workflow](https://github.com/Mo31D/Elasrag/actions/runs/46932939549) and [Pages deployment](https://github.com/Mo31D/Elasrag/actions/runs/46933112604) passed. Generated publication commit: `e1dae49a9286a33b30694a8a1915f1c2e680ed94`. Public HTML and asset hash were checked.
 
 ## V73 QA follow-up · 2 December 2026
 
