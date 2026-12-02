@@ -74,6 +74,13 @@ try{
  assert.notEqual(await local.getAttribute('viewBox'),original);
  await page.getByRole('button',{name:'Reset map view'}).click();
  assert.equal(await local.getAttribute('viewBox'),original);
+ const picnicMarker=local.getByRole('button',{name:'Lakeside Picnic',exact:true});
+ const picnicCentre=await picnicMarker.locator('circle').first().evaluate(circle=>{const bounds=circle.getBoundingClientRect();return {x:bounds.x+bounds.width/2,y:bounds.y+bounds.height/2};});
+ await page.touchscreen.tap(picnicCentre.x,picnicCentre.y);
+ assert.equal(await picnicMarker.getAttribute('aria-pressed'),'true','visible Lakeside Picnic marker selects the nearest place even when touch areas overlap');
+ await page.screenshot({path:dir+'/picnic-map-marker.png'});
+ await local.getByRole('button',{name:'Bridge House',exact:true}).evaluate(marker=>marker.dispatchEvent(new MouseEvent('click',{bubbles:true})));
+ assert.equal(await local.getByRole('button',{name:'Bridge House',exact:true}).getAttribute('aria-pressed'),'true','assistive click selects the focused marker');
  await local.getByRole('button',{name:'Bridge House',exact:true}).click();
  await page.getByRole('button',{name:'Set waypoint',exact:true}).click();
  await page.getByRole('button',{name:'Clear waypoint',exact:true}).waitFor();

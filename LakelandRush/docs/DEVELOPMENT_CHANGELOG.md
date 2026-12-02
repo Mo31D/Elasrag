@@ -1,8 +1,14 @@
 # Browser development changelog
 
+## V74 candidate · 2 December 2026
+
+- Corrected overlapping local-map touch targets by choosing the nearest visible marker centre for a pointer click while preserving the existing enlarged touch area. Keyboard and assistive clicks still select the focused marker. This resolves [LW-006](ISSUE_REGISTER.md) in local Chromium; the default mobile map remains visually dense.
+- Added a smoke regression that taps the Lakeside Picnic circle centre and checks assistive activation. TypeScript, 39 Node tests, normal build and full flagged mobile smoke passed locally. Production publication is pending.
+
 ## V73 QA follow-up · 2 December 2026
 
 - Strengthened the existing mobile smoke so Waterhead Inn and Hills Station landmark screenshots are retained only after a rendered frame and fail when nearly blank. The previous test could log success for a black Inn screenshot. A full local smoke rerun passed; the Inn frame required two capture attempts. See [LW-008 evidence](evidence/2026-12-02/LW-008/README.md). No player-facing game code changed in this follow-up.
+- The [Pages workflow](https://github.com/Mo31D/Elasrag/actions/runs/46931553577) passed; the Pages API reported source commit `36c4545` built. Generated application assets were unchanged.
 
 ## V73 · 2 December 2026 · source commit `48f53c372e326dbbde9c0b6f0fcd82daea69cdd3`
 
