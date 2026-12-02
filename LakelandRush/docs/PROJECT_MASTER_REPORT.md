@@ -1,6 +1,6 @@
 # Lakeland World: browser project master report
 
-Audit started 2 December 2026 from `main` at `c6a2e7f58bc83f6836fe0abf38fb78b2b6f2e82d` (V71). This report concerns the React, TypeScript, Three.js and Vite browser product, technically named LakelandRush. It does not describe or govern the independent Unity track.
+Audit started 2 December 2026 from `main` at `c6a2e7f58bc83f6836fe0abf38fb78b2b6f2e82d` (V71). V72 source is `4d78755318139f9bfbd12e4c38479d6cb23760ff`; the Pages generated commit is `2a4a9c706b84ec74f094aa5f3988976428977587`. This report concerns the React, TypeScript, Three.js and Vite browser product, technically named LakelandRush. It does not describe or govern the independent Unity track.
 
 ## Purpose and state
 
@@ -27,4 +27,4 @@ The Pages workflow builds and tests source pushes to `main`, then stages only ge
 3. Exercise boat, traffic, animal, route and business flows end to end in a WebGL capable browser; resolve the resulting high severity defects.
 4. Verify commercial profile facts and route access before wider publicity.
 
-See [roadmap](PRODUCT_ROADMAP.md), [performance](PERFORMANCE_BASELINE.md) and [media readiness](MEDIA_READINESS.md). The current deployment is `https://elasrag.com/LakelandRush/`; the last independently confirmed deployed code at audit start was V71. Update this line only after checking the new live application.
+See [roadmap](PRODUCT_ROADMAP.md), [performance](PERFORMANCE_BASELINE.md) and [media readiness](MEDIA_READINESS.md). The [V72 Pages workflow](https://github.com/Mo31D/Elasrag/actions/runs/46874205779) succeeded, and the Pages API reported commit `2a4a9c7` built at 11:49 UTC on 2 December 2026. The live `https://elasrag.com/LakelandRush/` HTML then served the new title and asset hash `index-Bt6DrDLe.js`; Cloud Chrome displayed the new title screen. Its WebGL context remained unavailable, so live gameplay on that browser was not verified. Local production Chromium with software WebGL entered Free Roam and passed the project smoke test.

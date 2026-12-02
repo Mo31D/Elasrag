@@ -1,0 +1,11 @@
+# Browser development changelog
+
+## V72 · 2 December 2026 · source commit `4d78755318139f9bfbd12e4c38479d6cb23760ff`
+
+- Aligned the page title, share metadata, title screen and loading curtain with the Lakeland World public identity and prototype scope.
+- Removed the visible V71 label from the Free Roam HUD.
+- Added a current browser project documentation index, master report, feature inventory, issue register, QA matrix, performance note, roadmap and public-safe media readiness report.
+- Updated development instructions to reflect the active `main` release workflow.
+- Verified 39 Node tests, TypeScript check, normal production build and the project's flagged Chromium mobile smoke. See [QA matrix](QA_TEST_MATRIX.md). The [Pages workflow](https://github.com/Mo31D/Elasrag/actions/runs/46874205779) succeeded and published generated commit `2a4a9c706b84ec74f094aa5f3988976428977587`. Live HTML and title screen were checked; live WebGL remained unavailable in Cloud Chrome.
+
+Keep future entries scoped to the browser source. Link the tested source commit and any generated publication commit separately.
