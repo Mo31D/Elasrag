@@ -9,7 +9,7 @@ export function BusinessPanel({profile,onClose,onDirections,onVirtualBuy,canBuy}
  return <div className="fixed inset-0 z-[55] flex items-end sm:items-center sm:justify-end sm:p-5 bg-slate-950/35" onClick={onClose}>
   <article role="dialog" aria-modal="true" aria-label={profile.name+' information'} data-testid="business-profile" className="w-full sm:w-[410px] max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-3xl bg-slate-950 border border-white/15 text-white shadow-2xl" onClick={e=>e.stopPropagation()}>
    <div className="relative h-40 sm:h-48 bg-emerald-950 overflow-hidden">
-    {!imageFailed&&<img src={profile.photo} alt="Real Lakeside Picnic shop frontage" className="h-full w-full object-cover object-center" onError={()=>setImageFailed(true)}/>}
+    {!imageFailed?<img src={profile.photo} alt="Real Lakeside Picnic shop frontage" className="h-full w-full object-cover object-center" onError={()=>setImageFailed(true)}/>:<div className="flex h-full flex-col items-center justify-center gap-2 text-xs text-emerald-100/85"><Store size={25} aria-hidden="true"/><span>Shop photograph unavailable</span></div>}
     <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-slate-950 to-transparent"/>
     <span className="absolute top-3 left-3 bg-slate-950/80 rounded-full px-3 py-1 text-[11px] font-medium">Real location</span>
     <button ref={close} aria-label="Close place information" className="absolute top-3 right-3 h-10 w-10 bg-slate-950/85 rounded-full flex items-center justify-center" onClick={onClose}><X size={22}/></button>

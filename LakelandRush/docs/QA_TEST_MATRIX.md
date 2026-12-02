@@ -15,4 +15,8 @@ Test environment: Debian cloud, Node 24.22.3, Chromium headless at 1280 × 800 u
 
 The test-enabled production build and full `CRUISE_SMOKE=1` script passed on 2 December 2026. Its telemetry reported startup ready in 5,907 ms in that run; this is neither a controlled cold-cache benchmark nor a physical-device result. The initial attempt against a normal build timed out waiting for the test-only business position; rebuilding with the workflow's required flag resolved the setup error. External Google Fonts failed certificate validation in this cloud environment; the scripted gameplay checks still passed.
 
+## Continued audit, 2 December 2026
+
+In an ordinary Free Roam URL, the player selected Lakeside Picnic in the map destination list and used Fast travel. The arrival placed the player near the shop with the business information button visible. In V72 the waypoint obscured that button and a normal click timed out. The V73 candidate separated the controls; a normal click opened the business panel. The project's 390 × 650 mobile smoke now sets a shop waypoint before opening the panel and passes the same interaction. A deliberately failed remote photograph request displayed the new fallback. The 39 Node tests, TypeScript check and normal production build passed. No physical device was used. Nearby SVG map pins still overlap at the default zoom; the text destination list works.
+
 For each future feature test, record location, input sequence, expected and observed state, browser, viewport, frame and network evidence where relevant, plus a capture path. Repeated use, cancellation and transitions back to walking remain high value coverage.

@@ -1,5 +1,12 @@
 # Browser development changelog
 
+## V73 candidate · 2 December 2026
+
+- Separated the nearby Lakeside Picnic information button from the waypoint chip so both remain clickable after map fast travel. Reproduced the original interception and verified the normal Free Roam journey after the fix.
+- Added a clear fallback when the remote shop photograph cannot be loaded; no third-party photo was added to the repository.
+- Added a mobile smoke regression covering the shop profile with a waypoint present. Logged the still-open overlap of nearby SVG map markers as LW-006.
+- See [issue register](ISSUE_REGISTER.md) and [QA matrix](QA_TEST_MATRIX.md). Source, workflow and publication SHAs will be recorded after release gates pass.
+
 ## V72 · 2 December 2026 · source commit `4d78755318139f9bfbd12e4c38479d6cb23760ff`
 
 - Aligned the page title, share metadata, title screen and loading curtain with the Lakeland World public identity and prototype scope.

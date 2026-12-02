@@ -95,6 +95,11 @@ try{
  if(process.env.CRUISE_SMOKE==='1'){
    await page.goto('http://127.0.0.1:4173/LakelandRush/?safe=1&leisure-test=1',{waitUntil:'domcontentloaded'});
    await page.getByRole('button',{name:'Explore freely',exact:true}).click({timeout:150000});
+   await page.getByRole('button',{name:'Open world map'}).click();
+   await page.getByRole('button',{name:'Lakeside Picnic',exact:true}).last().click();
+   await page.getByRole('button',{name:'Set waypoint',exact:true}).click();
+   await page.getByRole('button',{name:'Close Map'}).click();
+   await page.getByRole('button',{name:'Clear waypoint'}).waitFor();
    await page.getByTestId('business-info-button').click({timeout:60000});
    await page.getByRole('dialog',{name:'Lakeside Picnic information'}).waitFor();
    await page.getByRole('button',{name:'Menu & prices',exact:true}).click();
@@ -102,6 +107,7 @@ try{
    await page.getByText('£3.50',{exact:true}).first().waitFor();
    await page.screenshot({path:dir+'/picnic-business-profile.png'});
    await page.getByRole('button',{name:'Close place information'}).click();
+   await page.getByRole('button',{name:'Clear waypoint'}).click();
    const buy=page.getByRole('button',{name:'Buy ice cream',exact:true});
    await buy.click({timeout:60000});
    await page.getByRole('button',{name:'Cancel purchase',exact:true}).click();
