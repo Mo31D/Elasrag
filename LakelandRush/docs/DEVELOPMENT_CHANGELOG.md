@@ -1,11 +1,11 @@
 # Browser development changelog
 
-## V73 candidate · 2 December 2026
+## V73 · 2 December 2026 · source commit `48f53c372e326dbbde9c0b6f0fcd82daea69cdd3`
 
 - Separated the nearby Lakeside Picnic information button from the waypoint chip so both remain clickable after map fast travel. Reproduced the original interception and verified the normal Free Roam journey after the fix.
 - Added a clear fallback when the remote shop photograph cannot be loaded; no third-party photo was added to the repository.
 - Added a mobile smoke regression covering the shop profile with a waypoint present. Logged the still-open overlap of nearby SVG map markers as LW-006.
-- See [issue register](ISSUE_REGISTER.md) and [QA matrix](QA_TEST_MATRIX.md). Source, workflow and publication SHAs will be recorded after release gates pass.
+- The [Pages workflow](https://github.com/Mo31D/Elasrag/actions/runs/46929606998) passed and generated publication commit `da0460815848268b9337cbfb846e2f140615b7e2`. The public HTML and served JavaScript hash were checked. See [issue register](ISSUE_REGISTER.md) and [QA matrix](QA_TEST_MATRIX.md).
 
 ## V72 · 2 December 2026 · source commit `4d78755318139f9bfbd12e4c38479d6cb23760ff`
 
