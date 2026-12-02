@@ -30,3 +30,11 @@ For V74, the smoke tapped the visible centre of the Lakeside Picnic marker with 
 V74 source `1aa3e91` passed the [publication](https://github.com/Mo31D/Elasrag/actions/runs/46932939607) and [independent mobile smoke](https://github.com/Mo31D/Elasrag/actions/runs/46932939549) workflows. The generated commit `e1dae49` passed [Pages deployment](https://github.com/Mo31D/Elasrag/actions/runs/46933112604); the Pages API reported it built and the public page served `index-BCOicC-w.js` with HTTP 200. This verifies publication of the tested code, not live gameplay in the WebGL-limited Cloud Chrome session.
 
 For each future feature test, record location, input sequence, expected and observed state, browser, viewport, frame and network evidence where relevant, plus a capture path. Repeated use, cancellation and transitions back to walking remain high value coverage.
+
+## V75 startup investigation
+
+The player reported a long wait and a white screen. Their browser and device were unknown. On 2 December the V74 public URL redirected to www.elasrag.com. A fresh 390 × 844 Chromium session with software WebGL entered ordinary Free Roam in 10.95 seconds. After holding W, the position on the local map changed from (86.2, −235) to (86.74, −236.08). This single run does not measure typical startup time. The isolated browser allowed the cloud proxy certificate for this diagnostic. A separate curl request validated TLS using the environment trust store.
+
+Three independent browser fault tests on that same deployed version left the React root empty: aborting the entry bundle, denying the localStorage getter, and holding the optional Google Fonts stylesheet pending for ten seconds. These are reproducible causes of a blank startup. The original player's cause is unknown.
+
+The V75 regression aborts the entry script once, activates the HTML retry button and enters Free Roam on the next request with the localStorage getter throwing and the font stylesheet still pending. Run the usual mobile smoke against the workflow build to repeat it.

@@ -1,5 +1,9 @@
 # Browser development changelog
 
+## V75 · 2 December 2026
+
+The entry HTML now shows a loading message while the application downloads and offers a retry on module failure or a long wait. A pending optional font no longer blocks startup. When the browser denies storage, the player can start with an in-memory save. See [startup QA](QA_TEST_MATRIX.md) and LW-010 in the [issue register](ISSUE_REGISTER.md).
+
 ## V74 · 2 December 2026 · source commit `1aa3e9130b398080c2dae269c53c808a2864bb62`
 
 - Corrected overlapping local-map touch targets by choosing the nearest visible marker centre for a pointer click while preserving the existing enlarged touch area. Keyboard and assistive clicks still select the focused marker. This resolves [LW-006](ISSUE_REGISTER.md) in local Chromium; the default mobile map remains visually dense.

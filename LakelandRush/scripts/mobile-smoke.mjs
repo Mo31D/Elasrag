@@ -9,6 +9,24 @@ await mkdir(dir,{recursive:true});
 let page;
 const diagnostics=[];
 try{
+ // A failed entry module must offer a working retry before React exists.
+ const entryURL='http://127.0.0.1:4173/LakelandRush/';
+ const recovery=await browser.newPage({viewport:{width:390,height:650},isMobile:true,hasTouch:true});
+ try {
+   await recovery.route('**/assets/index-*.js', route=>route.abort(), {times:1});
+   await recovery.goto(entryURL, {waitUntil:'domcontentloaded'});
+   const retry=recovery.getByRole('button',{name:'Try again'});
+   await retry.waitFor();
+   await recovery.addInitScript(()=>Object.defineProperty(window,'localStorage',{
+     get(){throw new DOMException('Storage unavailable','SecurityError');}
+   }));
+   // Leave the optional font CSS pending on the second navigation.
+   await recovery.route('https://fonts.googleapis.com/**', ()=>{});
+   await retry.click({noWaitAfter:true});
+   await recovery.getByRole('button',{name:'Explore freely',exact:true}).click({timeout:120000});
+   await recovery.getByRole('button',{name:'Toggle free flight'}).waitFor();
+   console.log('PASS: retry reaches Free Roam with storage denied and font CSS pending');
+ } finally { await recovery.close(); }
  page=await browser.newPage({viewport:{width:390,height:650},deviceScaleFactor:1,isMobile:true,hasTouch:true});
  const errors=[];page.on('pageerror',e=>{errors.push(e.message);diagnostics.push('pageerror: '+e.stack);console.error(e);});
  page.on('console',msg=>{if(msg.type()==='error'||msg.type()==='warning')diagnostics.push(msg.type()+': '+msg.text());});
