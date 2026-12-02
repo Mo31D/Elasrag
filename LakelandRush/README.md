@@ -1,5 +1,7 @@
 # Lakeland Rush
 
+The public-facing project name is **Lakeland World**. The technical web directory remains `LakelandRush`. See the [current documentation index](docs/README.md) and [master report](docs/PROJECT_MASTER_REPORT.md) before relying on the historical notes below.
+
 A Three.js and React parkour game set around Windermere. This repository continues the Google AI Studio export.
 
 ```sh

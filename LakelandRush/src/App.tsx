@@ -385,7 +385,7 @@ export default function App() {
       {(!isReady||routeLoading) && !engineError && (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950 text-slate-100 p-6">
           <div className="font-display text-3xl font-extrabold tracking-tight text-white">
-            LAKELAND RUSH
+            LAKELAND WORLD
           </div>
           <p className="mt-2 text-sm text-slate-400">
             {routeLoading?'Preparing your route…':'Loading Windermere topography & OpenStreetMap world chunks…'}

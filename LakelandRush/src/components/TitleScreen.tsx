@@ -59,10 +59,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           </svg>
           <div>
             <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-none">
-              LAKELAND RUSH
+              LAKELAND WORLD
             </h1>
             <p className="mt-1 text-xs sm:text-sm text-slate-300 font-medium">
-              Windermere &amp; Lake District National Park · 18 km Real-World Parkour
+              Explore Windermere and Ambleside in a developing 3D world
             </p>
           </div>
         </div>
