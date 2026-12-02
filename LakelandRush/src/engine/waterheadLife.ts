@@ -1,7 +1,7 @@
 import {fleeDirection,rememberedAlarm,type Threat} from '../game/crowdMotion';
 import * as THREE from 'three';
-import {batchAnimalDetail} from './animalDetail';
-import type {BirdFlightPose,BirdAttitude} from './animalPlayer';
+import {WaterfowlModels,type BirdVisual} from './waterfowl';
+import type {AnimalActor} from './animalPlayer';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {cruisePose,CRUISE_SPEED,CRUISE_LENGTH,cruiseHullWet,shorePoint,cruiseLocal,cruiseWorld,cruiseDeck,cruiseTop,stepCruiser,type CruiseMotion,type CruiseCommand} from '../game/waterheadLife';
 type Wet=(x:number,z:number)=>boolean;
@@ -56,50 +56,27 @@ function makeCruiser(){
  const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));wg.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));wakeMat.vertexColors=true;
  const wake=new THREE.Mesh(wg,wakeMat);return {root,wake,wakeMat};
 }
-type Bird={kind:'mallard'|'swan';root:THREE.Group;body:THREE.Group;neck:THREE.Group;feet:THREE.Group[];wings:THREE.Group[];flightWings:THREE.Group[];wingTips:THREE.Group[];x:number;z:number;homeX:number;homeZ:number;angle:number;phase:number;swimming:boolean;scale:number;speed:number;alarm:number;alarmYaw:number};
-function birdModel(swan:boolean,variant:number){
- const root=new THREE.Group(),body=new THREE.Group(),neck=new THREE.Group();root.add(body);body.add(neck);
- const plumage=material(swan?0xf3f1e8:variant%2?0x82705c:0x9a9c98),wingMat=material(swan?0xe0e2dc:0x635846),headMat=material(swan?0xf4f1e8:variant%2?0x8c7456:0x246252),beak=material(swan?0xe9932a:0xc3a33b),dark=material(0x25252a),feetMat=material(swan?0x363433:0xb36a32);
- function oval(g:THREE.Group,m:THREE.Material,x:number,y:number,z:number,a:number,b:number,c:number){const o=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),m);o.scale.set(a,b,c);o.position.set(x,y,z);g.add(o);return o;}
- oval(body,plumage,0,.22,.05,.29,.24,.56);const chest=material(swan?0xf6f4eb:variant%2?0x957e62:0x593c35),featherEdge=material(swan?0xf0eee5:0x796c5d),speculum=material(0x324e93,.42);oval(body,chest,0,.23,-.30,.245,.218,.28);const tail=oval(body,plumage,0,.26,.47,.18,.12,.23);tail.rotation.x=-.38;
- const wings:THREE.Group[]=[];for(const side of [-1,1]){const w=new THREE.Group();w.position.set(side*.16,.25,.02);body.add(w);const m=oval(w,wingMat,side*.055,0,.07,.17,.13,.40);m.rotation.y=side*.16;for(let k=0;k<5;k++){const feather=oval(w,featherEdge,side*(.09+k*.012),.035,.11+k*.048,.092,.055,.16);feather.rotation.y=side*.17;}if(!swan){oval(w,featherEdge,side*.16,.015,.15,.045,.048,.13);oval(w,speculum,side*.17,.02,.15,.039,.039,.097);}wings.push(w);}
- const flightWings:THREE.Group[]=[],wingTips:THREE.Group[]=[];
- for(const side of [-1,1]){
-  const w=new THREE.Group();w.position.set(side*.17,.26,0);body.add(w);
-  const span=swan?1.05:.72;
-  oval(w,plumage,side*span*.29,0,.018,span*.33,.064,.245);
-  for(let k=0;k<5;k++){const f=oval(w,wingMat,side*span*(.10+k*.095),-.008,.12+k*.018,span*.12,.029,.16);f.rotation.y=-side*.24;}
-  // Wrist joint bends the outer primaries during the recovery stroke.
-  const tip=new THREE.Group();tip.position.set(side*span*.52,0,.035);w.add(tip);
-  oval(tip,plumage,side*span*.17,0,0,span*.24,.042,.16);
-  for(let k=0;k<8;k++){
-   const f=oval(tip,wingMat,side*span*(.075+k*.044),-.009,.09+k*.018,span*(.14+k*.008),.022,.105+k*.007);
-   f.rotation.y=-side*(.25+k*.055);
-  }
-  w.visible=false;flightWings.push(w);wingTips.push(tip);
- }
- const neckHeight=swan?.77:.23;neck.position.set(0,.29,-.30);
- const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(0,0,0),new THREE.Vector3(0,neckHeight*.28,-.15),new THREE.Vector3(0,neckHeight*.72,-.13),new THREE.Vector3(0,neckHeight,-.06)]);
- neck.add(new THREE.Mesh(new THREE.TubeGeometry(curve,12,swan?.075:.085,8,false),headMat));
- oval(neck,headMat,0,neckHeight,-.12,.11,.105,.15);oval(neck,beak,0,neckHeight-.03,-.26,.064,.046,.12);oval(neck,dark,0,neckHeight-.058,-.27,.061,.006,.094);for(const side of [-1,1])oval(neck,dark,side*.026,neckHeight+.003,-.254,.009,.005,.012);if(!swan&&variant%2===0)oval(neck,material(0xe8e5d9),0,neckHeight*.36,-.12,.088,.028,.088);
- if(swan)oval(neck,dark,0,neckHeight-.005,-.215,.085,.055,.04);
- for(const side of [-1,1]){oval(neck,dark,side*.09,neckHeight+.025,-.16,.018,.018,.018);oval(neck,material(0xece5d9),side*.102,neckHeight+.030,-.167,.006,.006,.005);}
- const feet:THREE.Group[]=[];for(const side of [-1,1]){const f=new THREE.Group();f.position.set(side*.12,.11,.04);body.add(f);oval(f,feetMat,0,-.11,0,.035,.13,.035);oval(f,feetMat,0,-.22,-.05,.083,.025,.12);for(let toe=-1;toe<=1;toe++){const t=oval(f,feetMat,toe*.043,-.223,-.145,.031,.017,.065);t.rotation.y=toe*.22;}feet.push(f);}
- batchAnimalDetail(root);return {root,body,neck,feet,wings,flightWings,wingTips};
-}
+type Bird=BirdVisual & {kind:'mallard'|'swan';x:number;z:number;homeX:number;homeZ:number;angle:number;phase:number;swimming:boolean;scale:number;speed:number;alarm:number;alarmYaw:number;
+ surfaceY:number;visibleSpeed:number;actor:AnimalActor};
 export class WaterheadLife{
  private cruiser=makeCruiser();private birds:Bird[]=[];private travelled=0;private t=0;private rippleClock=0;private routeValid=false;private manualCourse=false;private motion:CruiseMotion={...cruisePose(CRUISE_LENGTH*.48),speed:CRUISE_SPEED};
  constructor(private scene:THREE.Scene,private wet:Wet,private clearWater:Clear,private clearLand:Clear,private ground:(x:number,z:number)=>number,private ripple:(x:number,z:number,r:number)=>void){
   // Validate centreline and full hull margin against source shoreline before showing.
   this.routeValid=true;for(let i=0;i<720;i++)if(!cruiseHullWet(cruisePose(CRUISE_LENGTH*i/720),wet)){this.routeValid=false;break;}
   scene.add(this.cruiser.root,this.cruiser.wake);this.cruiser.root.visible=this.cruiser.wake.visible=this.routeValid;
+  const models=new WaterfowlModels();
   for(let i=0;i<20;i++){
    const swan=i<8,swimming=i%5!==4,z=-350+i*5.4,x=shorePoint(z,wet);if(x===null)continue;
    let px=x+(swimming?-(3+i%4):2+i%3),pz=z,found=false;
    for(let j=0;j<16;j++){const a=px+(j%2?1:-1)*Math.floor(j/2)*.55;if(swimming?clearWater(a,pz):clearLand(a,pz)){px=a;found=true;break;}}
    if(!found)continue;
-   const m=birdModel(swan,i),scale=swan?.92: .53+(i%3)*.04;m.root.scale.setScalar(scale);scene.add(m.root);
-   this.birds.push({...m,kind:swan?'swan':'mallard',x:px,z:pz,homeX:px,homeZ:pz,angle:i*2.399,phase:i*.83,swimming,scale,speed:swimming?.42:.28,alarm:0,alarmYaw:i*2.399});
+   const m=models.create(swan?'swan':i%2?'hen':'drake');
+   const scale=swan?.91+(i%3)*.035:.51+(i%3)*.028;
+   const kind=swan?'swan':'mallard';
+   const initialY=swimming?-.08:Math.max(.45,ground(px,pz));
+   m.root.scale.setScalar(scale);scene.add(m.root);
+   const actor:AnimalActor={...m,kind};
+   this.birds.push({...m,kind,x:px,z:pz,homeX:px,homeZ:pz,angle:i*2.399,phase:i*.83,swimming,scale,speed:swimming?(swan?.52:.61):(swan?.27:.34),alarm:0,alarmYaw:i*2.399,surfaceY:initialY,visibleSpeed:0,actor});
   }
   this.advanceCruiser(0,0,-280);
   this.update(0,0,-280);
@@ -128,43 +105,38 @@ export class WaterheadLife{
   this.t+=dt;
   this.rippleClock+=dt;const emit=this.rippleClock>.48;if(emit)this.rippleClock=0;
   for(let i=0;i<this.birds.length;i++){
-   const b=this.birds[i];if(b.root.userData.animalControlled)continue;const near=Math.hypot(playerX-b.x,playerZ-b.z)<170;b.root.visible=near;if(!near)continue;
+   const b=this.birds[i];if(b.root.userData.animalControlled)continue;const distance=Math.hypot(playerX-b.x,playerZ-b.z);b.root.visible=distance<170;if(!b.root.visible)continue;
+   b.setLowDetail(distance>(b.kind==='swan'?23:17));
    const observed=fleeDirection(b.x,b.z,threats);b.alarm=rememberedAlarm(b.alarm,observed?.alarm??0,dt);if(observed)b.alarmYaw=observed.yaw;const alarm=b.alarm>.08?{yaw:b.alarmYaw,alarm:b.alarm}:null;const d=Math.hypot(b.x-b.homeX,b.z-b.homeZ);const neighbours=this.birds.filter(o=>o!==b&&o.swimming===b.swimming&&Math.hypot(o.x-b.x,o.z-b.z)<1.1&&!o.root.userData.animalControlled);const separation=fleeDirection(b.x,b.z,neighbours.map(o=>({x:o.x,z:o.z,radius:1.1})));const target=alarm?alarm.yaw:separation?separation.yaw:d>7?Math.atan2(b.x-b.homeX,b.z-b.homeZ):b.angle+Math.sin(this.t*.28+b.phase)*dt*.38;
-   let diff=Math.atan2(Math.sin(target-b.angle),Math.cos(target-b.angle));b.angle+=THREE.MathUtils.clamp(diff,-(alarm?4.2:1.4)*dt,(alarm?4.2:1.4)*dt);
-   const resting=!alarm&&!separation&&Math.sin(this.t*.19+b.phase)<-.55,feeding=!alarm&&!separation&&!resting&&Math.sin(this.t*.41+b.phase)<-.45;const moving=!!alarm||!!separation||(!resting&&!feeding&&Math.sin(this.t*.62+b.phase)>-.45),step=moving?(alarm?b.speed+alarm.alarm*1.9:b.speed)*dt:0,x=b.x-Math.sin(b.angle)*step,z=b.z-Math.cos(b.angle)*step;
-   if((b.swimming?this.clearWater(x,z):this.clearLand(x,z))){b.x=x;b.z=z;}else if(!b.swimming&&alarm&&this.clearWater(x,z)){b.swimming=true;b.x=x;b.z=z;b.homeX=x;b.homeZ=z;}else b.angle+=dt*2.8;
-   b.root.position.set(b.x,b.swimming?-.10*b.scale+Math.sin(this.t*2+b.phase)*.015:Math.max(.45,this.ground(b.x,b.z)),b.z);b.root.rotation.y=b.angle;
-   b.body.rotation.z=Math.sin(this.t*2+b.phase)*(b.swimming?.035:.055);b.neck.rotation.x=feeding?-.8+Math.sin(this.t*3+b.phase)*.13:resting?.30:Math.sin(this.t*1.1+b.phase)*.09;b.body.rotation.x=feeding&&b.swimming?.16:0;
-   for(let j=0;j<2;j++){b.wings[j].visible=true;b.flightWings[j].visible=false;b.feet[j].visible=!b.swimming;b.feet[j].rotation.x=moving?Math.sin(this.t*8+b.phase+j*Math.PI)*.55:0;b.wings[j].rotation.z=Math.sin(this.t*(alarm?9:1.5)+b.phase)*(alarm?.20:.035);}
-   if(emit&&moving&&b.swimming&&i%3===Math.floor(this.t)%3)this.ripple(b.x,b.z,b.scale*.55);
+   const diff=Math.atan2(Math.sin(target-b.angle),Math.cos(target-b.angle));
+   const turn=(alarm?3.8:(b.kind==='swan'?1.0:1.6));
+   b.angle+=THREE.MathUtils.clamp(diff,-turn*dt,turn*dt);
+   const resting=!alarm&&!separation&&Math.sin(this.t*.19+b.phase)<-.55;
+   const feeding=!alarm&&!separation&&!resting&&Math.sin(this.t*.41+b.phase)<-.45;
+   const moving=!!alarm||!!separation||(!resting&&!feeding&&Math.sin(this.t*.62+b.phase)>-.45);
+   const speed=moving?(alarm?b.speed+alarm.alarm*1.4:b.speed):0;
+   b.visibleSpeed+= (speed-b.visibleSpeed)*(1-Math.exp(-dt*(speed>0?4:6)));
+   const step=b.visibleSpeed*dt,x=b.x-Math.sin(b.angle)*step,z=b.z-Math.cos(b.angle)*step;
+   let advanced=false;
+   if(b.swimming?this.clearWater(x,z):this.clearLand(x,z)){
+    b.x=x;b.z=z;advanced=true;
+   }else if(!b.swimming&&alarm&&this.clearWater(x,z)){
+    b.swimming=true;b.homeX=b.x=x;b.homeZ=b.z=z;advanced=true;
+   }else if(b.swimming&&!alarm&&!resting&&Math.sin(this.t*.027+b.phase)>.82&&this.clearLand(x,z)){
+    b.swimming=false;b.homeX=b.x=x;b.homeZ=b.z=z;advanced=true;
+   }else{
+    b.angle+=dt*2.8;
+    b.visibleSpeed*=Math.exp(-dt*10);
+   }
+   const y=b.swimming?-.08:Math.max(.45,this.ground(b.x,b.z));
+   b.surfaceY=dt>0?THREE.MathUtils.lerp(b.surfaceY,y,1-Math.exp(-dt*12)):y;
+   b.root.position.set(b.x,b.surfaceY,b.z);b.root.rotation.y=b.angle;
+   b.pose(this.t+b.phase,advanced?b.visibleSpeed:0,b.swimming,false,feeding,undefined,{bank:0,pitch:0,dt});
+   if(emit&&advanced&&b.visibleSpeed>.12&&b.swimming&&i%3===Math.floor(this.t)%3)
+    this.ripple(b.x+Math.sin(b.angle)*b.scale*.39,b.z+Math.cos(b.angle)*b.scale*.39,b.scale*.55);
   }
  }
- selectableAnimals(){return this.birds.map(b=>({root:b.root,kind:b.kind,pose:(t:number,s:number,wet:boolean,air:boolean,feed:boolean,flight?:BirdFlightPose,attitude?:BirdAttitude)=>{
-  const swan=b.kind==='swan',launch=flight==='takeoff',glide=flight==='glide',landing=flight==='landing';
-  const hz=swan?3.2:5.4,cycle=t*Math.PI*2*hz;
-  const beat=Math.cos(cycle),stroke=beat>=0?beat:beat*.68;
-  const amplitude=launch?1.08:landing?.55:.77;
-  const wingAngle=glide?.14:amplitude*stroke+.13;
-  const dt=attitude?.dt??0,blend=dt>0?1-Math.exp(-dt*18):1;
-  const smooth=(current:number,target:number)=>THREE.MathUtils.lerp(current,target,blend);
-  const wingBlend=dt>0?1-Math.exp(-dt*55):1;
-  const wingSmooth=(current:number,target:number)=>THREE.MathUtils.lerp(current,target,wingBlend);
-  const bank=attitude?.bank??0,pitch=attitude?.pitch??0;
-  b.body.rotation.z=smooth(b.body.rotation.z,air?bank+(glide?Math.sin(t*1.8)*.025:Math.sin(cycle)*.035):Math.sin(t*2)*.025);
-  // Local forward is -Z; positive X rotation raises the chest/beak.
-  b.body.rotation.x=smooth(b.body.rotation.x,feed&&wet?.24:air?pitch+(launch?Math.sin(cycle)*.035:0):0);
-  b.neck.rotation.x=smooth(b.neck.rotation.x,feed?-.85:air?(swan?-1.15:-.70)+(landing?.25:0)-pitch*.35:0);
-  for(let j=0;j<2;j++){
-   const side=j===0?-1:1,w=b.flightWings[j],tip=b.wingTips[j];
-   b.feet[j].visible=(!wet&&!air)||(launch&&t<.30)||landing;
-   b.feet[j].rotation.x=smooth(b.feet[j].rotation.x,air?(launch?-.65*Math.min(1,t/.26):landing?.35:-.9):s>.05?Math.sin(t*9+j*Math.PI)*.55:0);
-   b.wings[j].visible=!air;w.visible=air;
-   w.rotation.set(wingSmooth(w.rotation.x,air?(glide?.04:Math.sin(cycle-.65)*.18):0),wingSmooth(w.rotation.y,air?side*(glide?.10:.08+Math.sin(cycle-.45)*.14):0),wingSmooth(w.rotation.z,air?side*wingAngle:0));
-   tip.rotation.z=wingSmooth(tip.rotation.z,air?side*(glide?-.04:Math.sin(cycle-.9)*.31):0);
-   tip.rotation.y=wingSmooth(tip.rotation.y,air?side*(glide?.04:Math.max(0,-beat)*.24):0);
-   b.wings[j].rotation.z=0;
-  }
- }}));}
+ selectableAnimals(){return this.birds.map(b=>b.actor);}
  dispose(){
   const mats=new Set<THREE.Material>(),geos=new Set<THREE.BufferGeometry>();
   for(const root of [this.cruiser.root,this.cruiser.wake,...this.birds.map(b=>b.root)]){root.removeFromParent();root.traverse(o=>{if(o instanceof THREE.Mesh){geos.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])mats.add(m);}});}

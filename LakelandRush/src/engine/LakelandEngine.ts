@@ -58,7 +58,6 @@ import {
   animateRunnerRig,
   createCairnTokenModel,
   createDefenderModel,
-  createHerdwickSheepModel,
   createLakeSteamerModel,
   createRunnerModel,
   type RunnerRig,
@@ -1078,7 +1077,7 @@ export class LakelandEngine {
      for(const side of [1,-1]){
       const x=s.x+s.rx*side*offset,z=s.z+s.rz*side*offset;
       if(!this.grazingGround(x,z,9)||this.animalSheep.some(o=>Math.hypot(x-o.root.position.x,z-o.root.position.z)<14))continue;
-      const sheep=sheepActor();sheep.root.position.set(x,Math.max(.45,this.walkSurface(x,z)),z);sheep.root.rotation.y=i*2.4;sheep.root.visible=false;this.scene.add(sheep.root);this.animalSheep.push(sheep);this.sheepHomes.set(sheep,{x,z,phase:i*2.399});placed=true;break;
+      const sheep=sheepActor(i);sheep.root.position.set(x,Math.max(.45,this.walkSurface(x,z)),z);sheep.root.rotation.y=i*2.4;sheep.root.visible=false;this.scene.add(sheep.root);this.animalSheep.push(sheep);this.sheepHomes.set(sheep,{x,z,phase:i*2.399});placed=true;break;
      }
      if(placed)break;
     }

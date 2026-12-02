@@ -1,5 +1,12 @@
 # Browser development changelog
 
+## Wildlife rebuild · candidate, not deployed
+
+- Replaced the browser's mallards, mute swans, Herdwick sheep and dogs with original articulated meshes. Male and female mallards have individual plumage and bill colour. Waterfowl switch between paddling, walking, feeding and flight postures; sheep and dogs have gait, swim and grazing/sniffing poses.
+- The mallard uses a short push-off; the swan accelerates along the surface and needs clear room to take off. Held forward or upward input powers flight, left/right steers with species-specific banking, letting go glides, and pulling back brakes. Landing flares, then keeps some momentum on the water or ground.
+- Visual references, not imported assets: [RSPB mallard](https://www.rspb.org.uk/birds-and-wildlife/mallard/), [RSPB UK swans](https://www.rspb.org.uk/birds-and-wildlife/identifying-birds/uk-swan-identification), [Cornell Lab mallard](https://www.allaboutbirds.org/guide/Mallard/id/) and [Herdwick breed standard](https://www.herdwick-sheep.com/breed-standard). Takeoff distances, speed and stamina are tuned for gameplay, not measured wildlife behaviour.
+- Main, Unity and the public deployment are unchanged. See the candidate section of the [QA matrix](QA_TEST_MATRIX.md) for verification limits.
+
 ## V74 · 2 December 2026 · source commit `1aa3e9130b398080c2dae269c53c808a2864bb62`
 
 - Corrected overlapping local-map touch targets by choosing the nearest visible marker centre for a pointer click while preserving the existing enlarged touch area. Keyboard and assistive clicks still select the focused marker. This resolves [LW-006](ISSUE_REGISTER.md) in local Chromium; the default mobile map remains visually dense.

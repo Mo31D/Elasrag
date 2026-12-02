@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {createQuadruped} from './quadrupedModel';
 import {BoatAttendant} from './boatAttendant';
 import {ATTENDANT_STATION} from '../game/boatAttendant';
 import {compileRoutePolyline,sampleCompiledRoute,type CompiledRoute} from '../geo/projection';
@@ -8,7 +9,7 @@ import {nextWalkDistance,chooseRefuge,forecastRisk,dogOwnerStep,type VehicleFore
 type Clear=(x:number,z:number)=>boolean;
 type Person={root:THREE.Group;head:THREE.Group;arms:THREE.Group[];legs:THREE.Group[];route:CompiledRoute;distance:number;dir:1|-1;speed:number;phase:number;pause:number;kind:number;dog?:Dog;x:number;z:number;yaw:number;offset:number;yieldTime:number;chaseTrail?:{x:number;z:number}[]};
 type ControlledDog={root:THREE.Group;speed:number};
-type Dog={root:THREE.Group;legs:THREE.Group[];tail:THREE.Group;lead:THREE.Line<THREE.BufferGeometry,THREE.LineBasicMaterial>;x:number;z:number;yaw:number;phase:number};
+type Dog={root:THREE.Group;pose:ReturnType<typeof createQuadruped>['pose'];lead:THREE.Line<THREE.BufferGeometry,THREE.LineBasicMaterial>;x:number;z:number;yaw:number};
 const colours=[0x31455d,0xb55945,0x62765b,0xd2ae73,0x795b88,0x397d87,0x5f6061,0xb9b5a7];
 const skin=[0xd2a07b,0x9b674c,0xe1b695,0x744a35,0xbc8862];
 export class PedestrianWorld{
@@ -44,13 +45,11 @@ export class PedestrianWorld{
  private material(c:number){let m=this.materialCache.get(c);if(!m){m=new THREE.MeshStandardMaterial({color:c,roughness:.82});this.materialCache.set(c,m);this.mats.add(m);}return m;}
  private mesh(g:THREE.Group,sphere:boolean,c:number,x:number,y:number,z:number,a:number,b:number,d:number){const o=new THREE.Mesh(sphere?this.sphereGeo:this.boxGeo,this.material(c));o.position.set(x,y,z);o.scale.set(a,b,d);g.add(o);return o;}
  private makeDog(i:number,x:number,z:number):Dog{
-  const root=new THREE.Group(),legs:THREE.Group[]=[],tail=new THREE.Group(),coat=[0xc1a67f,0x40352a,0xe2ded1,0x9a7048][i%4];this.scene.add(root);
-  const size=.75+(i%3)*.15;root.scale.setScalar(size);this.mesh(root,true,coat,0,.44,.04,.20,.24,.42);this.mesh(root,true,coat,0,.53,-.32,.15,.20,.18);this.mesh(root,true,coat,0,.45,-.47,.14,.11,.19);this.mesh(root,true,0x242323,0,.46,-.60,.07,.055,.05);for(const side of [-1,1]){this.mesh(root,true,0x211d19,side*.096,.585,-.455,.022,.021,.014);this.mesh(root,true,0xe9d7b9,side*.093,.59,-.467,.006,.006,.004);}this.mesh(root,true,0x302821,0,.40,-.52,.09,.018,.115);
-  for(const side of [-1,1]){const ear=this.mesh(root,true,coat,side*.145,.53,-.30,.075,.15,.085);ear.rotation.z=side*.32;for(const zz of [-.24,.26]){const g=new THREE.Group();g.position.set(side*.14,.36,zz);root.add(g);this.mesh(g,false,coat,0,-.16,0,.105,.32,.11);legs.push(g);}}
-  tail.position.set(0,.46,.38);root.add(tail);const t=this.mesh(tail,true,coat,0,.07,.20,.065,.07,.26);t.rotation.x=-.5;
-  this.mesh(root,false,0xb5483c,0,.48,-.26,.31,.08,.15);
+  const {root,pose}=createQuadruped('dog',i);this.scene.add(root);
+  root.scale.setScalar(.88+(i%3)*.085);
+  root.traverse(o=>{if(o instanceof THREE.Mesh){this.geos.add(o.geometry);for(const mat of Array.isArray(o.material)?o.material:[o.material])this.mats.add(mat);}});
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,0,0,0,0,0,0],3));const mat=new THREE.LineBasicMaterial({color:0x55483b});const lead=new THREE.Line(geometry,mat);lead.frustumCulled=false;this.geos.add(geometry);this.mats.add(mat);this.scene.add(lead);root.visible=lead.visible=false;
-  return {root,legs,tail,lead,x,z,yaw:0,phase:i};
+  return {root,pose,lead,x,z,yaw:0};
  }
  private chasePose(p:Person,dt:number,nx:number,nz:number,moved:number,targetX:number,targetZ:number){
   const speed=dt>0?moved/dt:0,run=Math.min(1,speed/3.2),moving=speed>.02;
@@ -120,10 +119,10 @@ export class PedestrianWorld{
    const wave=!p.yieldTime&&close&&p.kind===1?Math.sin(this.time*5)*.18-.95:0;
    for(let j=0;j<2;j++){const swing=moving||escaping?Math.sin(p.phase+j*Math.PI)*(escaping?.83:.47):0;p.legs[j].rotation.x=THREE.MathUtils.lerp(p.legs[j].rotation.x,swing,dt*10);p.arms[j].rotation.x=THREE.MathUtils.lerp(p.arms[j].rotation.x,j===1&&wave!==0?wave:-swing*.62,dt*10);}
    p.head.rotation.y=p.yieldTime>0?Math.sin(this.time*2)*.35:p.kind===2&&!moving?Math.sin(this.time*.5+p.phase)*.55:0;
-   if(p.dog&&!p.dog.root.userData.animalControlled){const d=p.dog,tx=p.x+Math.cos(p.yaw)*1.0+Math.sin(p.yaw)*.30,tz=p.z-Math.sin(p.yaw)*1.0+Math.cos(p.yaw)*.30,dx=tx-d.x,dz=tz-d.z,l=Math.hypot(dx,dz);
-    if(l>.12){const step=Math.min(l,dt*(p.yieldTime>0?3.5:1.55)),x=d.x+dx/l*step,z=d.z+dz/l*step;if(this.clear(x,z)&&this.dogClear(x,z)&&(!busBlocked(x,z)||forecastRisk(x,z,forecast)<forecastRisk(d.x,d.z,forecast))){d.x=x;d.z=z;d.yaw=Math.atan2(-dx,-dz);d.phase+=dt*10;}}
+   if(p.dog&&!p.dog.root.userData.animalControlled){const d=p.dog,tx=p.x+Math.cos(p.yaw)*1.0+Math.sin(p.yaw)*.30,tz=p.z-Math.sin(p.yaw)*1.0+Math.cos(p.yaw)*.30,dx=tx-d.x,dz=tz-d.z,l=Math.hypot(dx,dz);let dogSpeed=0;
+    if(l>.12){const step=Math.min(l,dt*(p.yieldTime>0?3.5:1.55)),x=d.x+dx/l*step,z=d.z+dz/l*step;if(this.clear(x,z)&&this.dogClear(x,z)&&(!busBlocked(x,z)||forecastRisk(x,z,forecast)<forecastRisk(d.x,d.z,forecast))){d.x=x;d.z=z;d.yaw=Math.atan2(-dx,-dz);dogSpeed=dt>0?step/dt:0;}}
     d.root.position.set(d.x,Math.max(.45,this.ground(d.x,d.z)),d.z);d.root.rotation.y=d.yaw;d.root.visible=d.lead.visible=this.dogClear(d.x,d.z)&&Math.hypot(p.x-d.x,p.z-d.z)<3.5;
-    for(let j=0;j<4;j++)d.legs[j].rotation.x=l>.15?Math.sin(d.phase+(j%2)*Math.PI+(j>1?Math.PI:0))*(p.yieldTime>0?.72:.45):0;d.tail.rotation.y=Math.sin(this.time*7+d.phase)*.42;
+    d.pose(this.time,dogSpeed/d.root.scale.x,false,false,dt);
     const pos=d.lead.geometry.getAttribute('position'),hx=p.x+Math.cos(p.yaw)*.32,hz=p.z-Math.sin(p.yaw)*.32,hy=p.root.position.y+.86,dy=d.root.position.y+.50*d.root.scale.y;
     pos.setXYZ(0,hx,hy,hz);pos.setXYZ(1,(hx+d.x)/2,(hy+dy)/2-.17,(hz+d.z)/2);pos.setXYZ(2,d.x,dy,d.z);pos.needsUpdate=true;
    }
@@ -134,6 +133,6 @@ export class PedestrianWorld{
  near(x:number,z:number,r=.65){return this.distanceToNearest(x,z)<r;}
  hide(){this.attendant.hide();for(const p of this.people){p.root.visible=false;if(p.dog)p.dog.root.visible=p.dog.lead.visible=false;}}
  threats():Threat[]{const out:Threat[]=[];if(this.attendant.stationVisible)out.push({x:ATTENDANT_STATION.x,z:ATTENDANT_STATION.z,radius:3.4});for(const p of this.people){if(!p.root.visible)continue;out.push({x:p.x,z:p.z,radius:3.4});if(p.dog&&p.dog.root.visible&&!p.dog.root.userData.animalControlled)out.push({x:p.dog.x,z:p.dog.z,radius:6});}return out;}
- selectableAnimals(){return this.people.flatMap(p=>p.dog?[{root:p.dog.root,kind:'dog' as const,pose:(t:number,s:number,wet:boolean,air:boolean,feed:boolean)=>{const d=p.dog!;for(let j=0;j<4;j++)d.legs[j].rotation.x=s>.05?Math.sin(t*(wet?10:8)+(j%2)*Math.PI+(j>1?Math.PI:0))*.6:0;d.tail.rotation.y=Math.sin(t*7)*.4;d.root.rotation.x=feed?-.13:0;}}]:[]);}
+ selectableAnimals(){return this.people.flatMap(p=>p.dog?[{root:p.dog.root,kind:'dog' as const,pose:(t:number,s:number,wet:boolean,_air:boolean,feed:boolean,_flight:unknown,attitude?:{dt:number})=>p.dog!.pose(t,s/p.dog!.root.scale.x,wet,feed,attitude?.dt)}]:[]);}
  dispose(){this.attendant.dispose();for(const p of this.people){p.root.removeFromParent();p.dog?.root.removeFromParent();p.dog?.lead.removeFromParent();}this.geos.forEach(g=>g.dispose());this.mats.forEach(m=>m.dispose());}
 }

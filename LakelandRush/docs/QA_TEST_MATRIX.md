@@ -30,3 +30,10 @@ For V74, the smoke tapped the visible centre of the Lakeside Picnic marker with 
 V74 source `1aa3e91` passed the [publication](https://github.com/Mo31D/Elasrag/actions/runs/46932939607) and [independent mobile smoke](https://github.com/Mo31D/Elasrag/actions/runs/46932939549) workflows. The generated commit `e1dae49` passed [Pages deployment](https://github.com/Mo31D/Elasrag/actions/runs/46933112604); the Pages API reported it built and the public page served `index-BCOicC-w.js` with HTTP 200. This verifies publication of the tested code, not live gameplay in the WebGL-limited Cloud Chrome session.
 
 For each future feature test, record location, input sequence, expected and observed state, browser, viewport, frame and network evidence where relevant, plus a capture path. Repeated use, cancellation and transitions back to walking remain high value coverage.
+
+
+## Wildlife rebuild candidate
+
+- Local Chromium with software WebGL, 390 × 650 touch emulation: entered real Waterhead Free Roam, placed the human near an existing bird in the test harness, tapped its rendered mesh, used “Play as…”, and exercised takeoff, the “Fly up” button, joystick steering, water landing and return to human with both species. Bird motion, collisions and HUD were from the game, not a mock. There were no uncaught page errors during those runs.
+- Observed the swan run about 6.7 m along the water before lifting; the mallard pushed off after about 1.85 m. Both banked while turning and retained momentum at water touchdown. Those are game-world observations of the tested runs, not claims about the actual species.
+- Unit coverage includes stalled runs, water/land transitions, flight demand and braking, model articulation and geometry budgets. A separate WebGL rig inspection exercised representative water, land and flight poses. This is not a hardware performance benchmark; check Safari on a physical iPhone, crowded shoreline frame times and an ordinary walk to each animal before merging to the live release.
