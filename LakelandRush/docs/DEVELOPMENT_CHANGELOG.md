@@ -1,5 +1,9 @@
 # Browser development changelog
 
+## V73 QA follow-up · 2 December 2026
+
+- Strengthened the existing mobile smoke so Waterhead Inn and Hills Station landmark screenshots are retained only after a rendered frame and fail when nearly blank. The previous test could log success for a black Inn screenshot. A full local smoke rerun passed; the Inn frame required two capture attempts. See [LW-008 evidence](evidence/2026-12-02/LW-008/README.md). No player-facing game code changed in this follow-up.
+
 ## V73 · 2 December 2026 · source commit `48f53c372e326dbbde9c0b6f0fcd82daea69cdd3`
 
 - Separated the nearby Lakeside Picnic information button from the waypoint chip so both remain clickable after map fast travel. Reproduced the original interception and verified the normal Free Roam journey after the fix.

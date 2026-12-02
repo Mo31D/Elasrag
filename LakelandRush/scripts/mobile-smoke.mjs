@@ -166,7 +166,15 @@ try{
      await page.getByRole('button',{name:'Explore freely',exact:true}).click({timeout:150000});
      await page.waitForFunction(name=>document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-landmark-ready')===name,name,{timeout:90000});
      await page.setViewportSize({width:1024,height:768});
-     await page.screenshot({path:dir+'/landmark-'+name+'.png'});
+     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+     let landmarkImage=await page.screenshot({path:dir+'/landmark-'+name+'.png'}),captureAttempts=1;
+     while(landmarkImage.length<=100000&&captureAttempts<9){
+       await page.waitForTimeout(500);
+       landmarkImage=await page.screenshot({path:dir+'/landmark-'+name+'.png'});
+       captureAttempts++;
+     }
+     console.log('LANDMARK_CAPTURE',name,{captureAttempts,bytes:landmarkImage.length});
+     assert.ok(landmarkImage.length>100000,'landmark screenshot should contain rendered scenery, not an empty canvas');
      assert.deepEqual(errors,[],'no uncaught errors rendering '+name);
      console.log('PASS: landmark loaded and rendered '+name);
    }

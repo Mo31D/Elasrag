@@ -1,0 +1,3 @@
+# LW-008: landmark capture reliability
+
+Both screenshots came from the Waterhead Inn viewpoint in local headless Chromium, 1024 × 768, software WebGL, 2 December 2026, using the test-enabled build. The [early capture](early-blank.jpg) from the V73 mobile smoke was nearly blank despite a passing model-ready check. In a repeat run, the WebGL context was not lost, the renderer reported 270 calls, and a later image showed the scene. The strengthened smoke waits for a nonblank capture and stores the [rendered Inn image](rendered.jpg) in the artifact path. The runs share the scripted viewpoint; render timing differs. This is QA evidence, not a claim of architectural fidelity or a physical-device screenshot.
