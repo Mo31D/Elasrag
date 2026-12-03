@@ -34,3 +34,7 @@ The entry HTML now shows a loading message while the application downloads and o
 - Verified 39 Node tests, TypeScript check, normal production build and the project's flagged Chromium mobile smoke. See [QA matrix](QA_TEST_MATRIX.md). The [Pages workflow](https://github.com/Mo31D/Elasrag/actions/runs/46874205779) succeeded and published generated commit `2a4a9c706b84ec74f094aa5f3988976428977587`. Live HTML and title screen were checked; live WebGL remained unavailable in Cloud Chrome.
 
 Keep future entries scoped to the browser source. Link the tested source commit and any generated publication commit separately.
+
+## Lakeside Picnic exterior ice-cream menu
+- Mounted a separate thin textured plaque on the existing white front wall to the right of the entry, along the authoring frame between the planters. The exterior GLB, door, and interior were not replaced.
+- Menu artwork derives from Mo's supplied 3 December storefront photo. The original photo is not in the repository; the WebP is the print-only texture. Its size and height are fitted to the game facade, not field measurements.
