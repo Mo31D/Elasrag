@@ -1,5 +1,8 @@
 # Browser development changelog
 
+## Lakeside Picnic entrance correction
+- Replace the accidental full-width interior glazing with solid masonry on both sides of the existing central double door. Only its two door leaves are glazed. The exterior model, room depth, and shelf interaction are unchanged.
+
 ## Lakeside Picnic shallow fit-out and shelf pilot
 - Model the public room at roughly four metres door-to-wall; unchanged exterior frontage is about nine metres. Preserve the metres-scale J9 and refrigerators, adapt modular fixtures, re-route the virtual handoff, and retain the lower-middle V ceiling.
 - One proximity-gated magnifier opens the Romney’s Kendal Mint Cake shelf with three official product pages. The session basket is virtual only, with a fallback for unavailable catalogue photos.

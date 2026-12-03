@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {picnicWalkable,PICNIC_DEPTH,PICNIC_FRONT_Z,PICNIC_REAR_Z,PICNIC_PLACEMENTS,PICNIC_BLOCKERS} from './picnicLayout';
+import {picnicWalkable,PICNIC_DEPTH,PICNIC_FRONT_Z,PICNIC_REAR_Z,PICNIC_PLACEMENTS,PICNIC_BLOCKERS,PICNIC_FRONT_WALL_WIDTH,PICNIC_FRONT_WALL_HEIGHT,PICNIC_DOOR_WIDTH,PICNIC_DOOR_HEIGHT,picnicFrontWall} from './picnicLayout';
 import {picnicAssets} from '../../scripts/picnic-bundle.mjs';
 test('shallow customer room has clear aisles and keeps fixtures out of walking paths',()=>{
   for(const [x,z] of [[0,-.62],[0,-2.80],[-1.43,-2.15],[2,-2.5],[2.20,-3.0]])assert.equal(picnicWalkable(x,z),true,`customer path ${x},${z}`);
@@ -22,4 +22,17 @@ test('uploaded J9 assets extract without missing entries',()=>{
   const slots=JSON.parse(assets.get(prefix+'Lakeside_Picnic_Slots.json')!.toString('utf8'));
   assert.equal(slots.slots.length,538);
   assert.equal(assets.get(prefix+'Lakeside_Picnic_Fixtures.glb')!.length,566916);
+});
+
+test('front room has an opaque wall except for the one central double-door opening',()=>{
+ const [left,right,head]=picnicFrontWall(), close=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-9);
+ close(left.x-left.width/2,-PICNIC_FRONT_WALL_WIDTH/2);
+ close(left.x+left.width/2,-PICNIC_DOOR_WIDTH/2);
+ close(right.x-right.width/2,PICNIC_DOOR_WIDTH/2);
+ close(right.x+right.width/2,PICNIC_FRONT_WALL_WIDTH/2);
+ close(left.y-left.height/2,0);
+ close(right.y+right.height/2,PICNIC_DOOR_HEIGHT);
+ close(head.y-head.height/2,PICNIC_DOOR_HEIGHT);
+ close(head.y+head.height/2,PICNIC_FRONT_WALL_HEIGHT);
+ close(head.width,PICNIC_FRONT_WALL_WIDTH);
 });

@@ -3,7 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {createRunnerModel,animateRunnerRig} from './models';
 
 const ROOT=import.meta.env.BASE_URL+'assets/lakeside-picnic-v4/';
-import {picnicWalkable,PICNIC_PLACEMENTS,picnicPosition,PICNIC_VENDOR} from '../game/picnicLayout';
+import {picnicWalkable,PICNIC_PLACEMENTS,picnicPosition,PICNIC_VENDOR,PICNIC_FRONT_Z,PICNIC_DOOR_WIDTH,PICNIC_DOOR_HEIGHT,picnicFrontWall} from '../game/picnicLayout';
 import {layoutPicnicSampleStock} from './picnicStock';
 import {createIceCream,reachHand} from './leisure';
 function disposeObjects(root:THREE.Object3D,borrowed:Set<THREE.Texture>){
@@ -64,18 +64,22 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
     const green=mat(0x264b39),plaster=mat(0xe2ddcf),paving=mat(0x9c9b90);
     const glass=new THREE.MeshStandardMaterial({color:0xb8d9dc,transparent:true,opacity:.12,roughness:.2,depthWrite:false});
     const box=(x:number,y:number,z:number,w:number,h:number,d:number,m:THREE.Material)=>{const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);mesh.position.set(x,y,z);scene.add(mesh);};
-    // Interior face of the entrance only. The live exterior model is not edited.
-    box(0,3.13,-.10,8.38,.98,.14,plaster);
-    for(const side of [-1,1]){
-      box(side*3.87,1.33,-.10,.63,2.66,.16,plaster);
-      box(side*2.20,.39,-.10,2.70,.78,.16,green);
-      box(side*2.20,1.72,-.10,2.70,1.87,.035,glass);
-      for(const x of [.85,2.2,3.55])box(side*x,1.70,-.10,.07,1.94,.09,green);
-      box(side*.42,1.36,.015,.79,2.48,.035,glass);
-      box(side*.82,1.36,.015,.07,2.66,.08,green);
-      box(side*.035,1.36,.015,.07,2.66,.08,green);
+    // Match the exterior opening: two solid piers and a continuous header.
+    // The only transparent surfaces are the two panes inside the actual door.
+    const frontWall=new THREE.Group();frontWall.name='Picnic solid entrance wall';scene.add(frontWall);
+    for(const segment of picnicFrontWall()){
+      const mesh=new THREE.Mesh(new THREE.BoxGeometry(segment.width,segment.height,.16),plaster);
+      mesh.position.set(segment.x,segment.y,PICNIC_FRONT_Z);frontWall.add(mesh);
     }
-    box(0,2.70,-.10,8.38,.09,.14,green);
+    const half=PICNIC_DOOR_WIDTH/2,stile=.064,paneW=half-stile;
+    for(const side of [-1,1]){
+      const x=side*half/2;
+      box(x,1.387,PICNIC_FRONT_Z,paneW,2.50,.025,glass);
+      for(const xx of [side*(half-stile/2),side*stile/2])box(xx,PICNIC_DOOR_HEIGHT/2,PICNIC_FRONT_Z,stile,PICNIC_DOOR_HEIGHT,.08,green);
+      for(const y of [.11,1.10,PICNIC_DOOR_HEIGHT-.035])box(x,y,PICNIC_FRONT_Z,paneW,.07,.08,green);
+      box(side*.15,1.13,PICNIC_FRONT_Z-.048,.038,.20,.065,green);
+    }
+    box(0,.024,PICNIC_FRONT_Z,PICNIC_DOOR_WIDTH,.048,.16,green);
     box(0,-.075,2,11,.12,4.2,paving);
     // Low-detail outdoor light and paving only through the existing door/window apertures.
     box(0,-.13,9,30,.12,12,mat(0x788c72));

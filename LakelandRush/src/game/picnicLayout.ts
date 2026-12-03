@@ -4,6 +4,23 @@ export const PICNIC_FRONT_Z=-.10;
 export const PICNIC_DEPTH=4;
 export const PICNIC_REAR_Z=PICNIC_FRONT_Z-PICNIC_DEPTH;
 
+// Inside face of the unchanged exterior: masonry on both sides of the one
+// central double door. Measure the opening, not the visible glass widths.
+export const PICNIC_FRONT_WALL_WIDTH=8.38;
+export const PICNIC_FRONT_WALL_HEIGHT=3.62;
+export const PICNIC_DOOR_WIDTH=1.64;
+export const PICNIC_DOOR_HEIGHT=2.72;
+export function picnicFrontWall(){
+ const pierWidth=(PICNIC_FRONT_WALL_WIDTH-PICNIC_DOOR_WIDTH)/2;
+ const headHeight=PICNIC_FRONT_WALL_HEIGHT-PICNIC_DOOR_HEIGHT;
+ return [
+  {x:-(PICNIC_DOOR_WIDTH+pierWidth)/2,y:PICNIC_DOOR_HEIGHT/2,width:pierWidth,height:PICNIC_DOOR_HEIGHT},
+  {x:(PICNIC_DOOR_WIDTH+pierWidth)/2,y:PICNIC_DOOR_HEIGHT/2,width:pierWidth,height:PICNIC_DOOR_HEIGHT},
+  {x:0,y:PICNIC_DOOR_HEIGHT+headHeight/2,width:PICNIC_FRONT_WALL_WIDTH,height:headHeight},
+ ];
+}
+
+
 type Span=readonly [number,number];
 export type PicnicPlan={sx?:number;tx?:number;sz?:number;tz?:number};
 const map=(a:Span,b:Span):Span=>{const scale=(b[1]-b[0])/(a[1]-a[0]);return [scale,b[0]-scale*a[0]];};
