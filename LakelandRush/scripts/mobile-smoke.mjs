@@ -188,7 +188,7 @@ try{
      const canvas=document.querySelector('[data-testid="world-renderer"]');
      const served=Number(canvas?.getAttribute('data-picnic-service')??0);
      const render=JSON.parse(canvas?.getAttribute('data-render-stats')??'{}');
-     return render.interior==='lakeside-picnic'&&served>=1.55&&served<2.65;
+     return render.interior==='lakeside-picnic'&&served>=1.55&&served<2.65&&canvas?.getAttribute('data-picnic-authored')==='mint';
    },{},{timeout:60000});
    await page.screenshot({path:dir+'/picnic-j9-handoff.png'});
 
@@ -203,7 +203,7 @@ try{
    await sit.click();await page.getByRole('button',{name:'Stand up',exact:true}).waitFor();
    await page.waitForFunction(()=>JSON.parse(document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-leisure')||'{}').transition===true);
    await page.screenshot({path:dir+'/picnic-seating-transition.png'});
-   await page.waitForFunction(()=>{const d=JSON.parse(document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-leisure')||'{}');return d.seated&&d.bagOnGround&&d.ice>0;});
+   await page.waitForFunction(()=>{const d=JSON.parse(document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-leisure')||'{}');return d.seated&&d.bagOnGround&&d.ice>0&&d.authoredFlavours==='mint';});
    await page.screenshot({path:dir+'/picnic-seated.png'});
    await page.waitForFunction(()=>{const d=JSON.parse(document.querySelector('[data-testid="world-renderer"]')?.getAttribute('data-leisure')||'{}');return d.seated&&d.iceLick>.98&&d.iceContactError<.025;},{},{timeout:30000});
    await page.screenshot({path:dir+'/picnic-lip-contact.png'});
