@@ -1,5 +1,9 @@
 # Browser development changelog
 
+## V76 · 3 December 2026
+
+The 3D guide and Follow use a 3 px route with a 5 px casing and screen-sized endpoint symbols. The previous 3.2 m ribbon covered most of the road at close range. The walker has a shaped face, peaked cap, fitted shell and revised stride. New sheep, waterfowl and dog contours retain their articulated joints. The original geometry and colours are generated locally. [Matched browser captures and render counts](evidence/2026-12-03/V76/README.md).
+
 ## V75 · 2 December 2026
 
 The entry HTML now shows a loading message while the application downloads and offers a retry on module failure or a long wait. A pending optional font no longer blocks startup. When the browser denies storage, the player can start with an in-memory save. See [startup QA](QA_TEST_MATRIX.md) and LW-010 in the [issue register](ISSUE_REGISTER.md).

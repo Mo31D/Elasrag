@@ -38,3 +38,7 @@ The player reported a long wait and a white screen. Their browser and device wer
 Three independent browser fault tests on that same deployed version left the React root empty: aborting the entry bundle, denying the localStorage getter, and holding the optional Google Fonts stylesheet pending for ten seconds. These are reproducible causes of a blank startup. The original player's cause is unknown.
 
 The V75 regression aborts the entry script once, activates the HTML retry button and enters Free Roam on the next request with the localStorage getter throwing and the font stylesheet still pending. Run the usual mobile smoke against the workflow build to repeat it.
+
+## V76 route and character rendering
+
+An ordinary Chromium Free Roam playthrough calculated a 164 m walk to Lakeside Picnic, opened the route overview, used Follow and returned to the playable HUD. See the [matched ground and overhead captures and model comparisons](evidence/2026-12-03/V76/README.md). The TypeScript check, 39 Node tests, production build and full flagged Chromium mobile smoke passed. The latter exercised the guide preview, human flight and landing, seating and equipment interactions. Controlled model views exercised the animal pose functions. Individual wildlife journeys on physical devices remain outstanding.

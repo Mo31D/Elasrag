@@ -17,3 +17,5 @@ Status definitions: **IMPLEMENTED AND VERIFIED** means exercised in this audit; 
 | Business accounts, booking, verified live listings | PLANNED | No account or transaction backend. Require consent, data governance and partner agreements before implementation. |
 
 Consult [QA matrix](QA_TEST_MATRIX.md) before claiming a player-facing feature works. Source file names are starting points, not proof of complete behaviour.
+
+V76 appearance evidence covers the guide route in both cameras and the revised walker, dog, sheep and waterfowl rigs. See [visual comparisons and scope](evidence/2026-12-03/V76/README.md).

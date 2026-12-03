@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import {Line2} from 'three/addons/lines/Line2.js';
+import {LineGeometry} from 'three/addons/lines/LineGeometry.js';
+import {LineMaterial} from 'three/addons/lines/LineMaterial.js';
 import {compileRoutePolyline,sampleCompiledRoute,type CompiledRoute} from '../geo/projection';
 import type {GuideRoute,GuidePoint} from '../geo/guideRouting';
 export type GuideView={x:number;z:number;yaw:number;height:number;top:boolean;route:CompiledRoute|null;distance:number;playing:boolean;speed:number};
@@ -9,14 +12,55 @@ export function guideCamera(camera:THREE.PerspectiveCamera,v:GuideView,ground:(x
  const h=Math.max(.45,ground(v.x,v.z)),back=v.top?.01:v.height*.62,eye=new THREE.Vector3(v.x+Math.sin(v.yaw)*back,h+v.height,v.z+Math.cos(v.yaw)*back);
  camera.position.lerp(eye,1-Math.exp(-12*dt));camera.up.set(0,1,0);if(v.top)camera.up.set(-Math.sin(v.yaw),0,-Math.cos(v.yaw));camera.lookAt(v.x,h,v.z);camera.fov=58;camera.updateProjectionMatrix();
 }
-export function buildGuideLine(route:GuideRoute,ground:(x:number,z:number)=>number){
- const group=new THREE.Group();group.name='Guide route';const compiled=compileRoutePolyline(route.points);
- const mats=[new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}),new THREE.MeshBasicMaterial({color:0x1479ff,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4})],geometries:THREE.BufferGeometry[]=[];
- for(const [width,dy,material] of [[3.2,.48,mats[0]],[2.1,.52,mats[1]]] as const){const vertices:number[]=[];
-  for(const l of route.legs){const dx=l.to[0]-l.from[0],dz=l.to[1]-l.from[1],length=Math.hypot(dx,dz),n=Math.max(1,Math.ceil(length/3));if(length<.001)continue;const rx=-dz/length*width/2,rz=dx/length*width/2;
-   for(let i=0;i<n;i++){const a=i/n,b=(i+1)/n,x=l.from[0]+dx*a,z=l.from[1]+dz*a,xx=l.from[0]+dx*b,zz=l.from[1]+dz*b,y=Math.max(.45,ground(x,z))+dy,yy=Math.max(.45,ground(xx,zz))+dy;vertices.push(x+rx,y,z+rz,x-rx,y,z-rz,xx+rx,yy,zz+rz,xx+rx,yy,zz+rz,x-rx,y,z-rz,xx-rx,yy,zz-rz);}
-  }const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometries.push(g);const mesh=new THREE.Mesh(g,material);mesh.renderOrder=12+(dy>.5?1:0);group.add(mesh);
- }
- for(const [i,p] of [route.points[0],route.points.at(-1)!].entries()){const g=new THREE.CylinderGeometry(2.4,2.4,.24,20),m=new THREE.MeshBasicMaterial({color:i?0xe75a4f:0x20c9b0});geometries.push(g);mats.push(m);const o=new THREE.Mesh(g,m);o.position.set(p[0],Math.max(.45,ground(...p))+.75,p[1]);group.add(o);}
- return {group,compiled,dispose(){group.removeFromParent();geometries.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());}};
+export function buildGuideLine(route: GuideRoute, ground: (x: number, z: number) => number) {
+  const group = new THREE.Group();
+  group.name = 'Guide route';
+  const heights = (x: number, z: number) => Math.max(.45, ground(x,z)) + .48;
+  const vertices: number[] = [];
+  for (let i = 1; i < route.points.length; i++) {
+    const [x,z] = route.points[i-1], [endX,endZ] = route.points[i];
+    const length = Math.hypot(endX-x,endZ-z);
+    if (length < .001) continue;
+    const steps = Math.ceil(length/3);
+    for (let j = 0; j < steps; j++) {
+      const px = x+(endX-x)*j/steps, pz = z+(endZ-z)*j/steps;
+      vertices.push(px,heights(px,pz),pz);
+    }
+  }
+  const end = route.points[route.points.length-1];
+  vertices.push(end[0],heights(...end),end[1]);
+  const geometry = new LineGeometry().setPositions(vertices);
+  // Screen-space widths keep the road visible at walking distance and the
+  // route legible at overview height. Round segment caps cover bends.
+  const materials = [new LineMaterial({color:0xdafaff,linewidth:5,depthWrite:false}),
+                     new LineMaterial({color:0x087caa,linewidth:3,depthWrite:false})];
+  materials.forEach((material, index) => {
+    material.toneMapped = false;
+    const line = new Line2(geometry, material);
+    line.renderOrder = 12+index;
+    group.add(line);
+  });
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  ctx.beginPath(); ctx.arc(32,32,27,0,2*Math.PI);
+  ctx.fillStyle = '#ffffff'; ctx.fill();
+  ctx.strokeStyle = '#153b47'; ctx.lineWidth = 6; ctx.stroke();
+  ctx.beginPath(); ctx.arc(32,32,11,0,2*Math.PI); ctx.fillStyle = '#254957'; ctx.fill();
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const markers = [route.points[0],end].map(([x,z],index) => {
+    const material = new THREE.SpriteMaterial({map,color:index?0xffab78:0x7de3ce,sizeAttenuation:false,depthWrite:false,toneMapped:false});
+    const pin = new THREE.Sprite(material);
+    pin.position.set(x,heights(x,z)+.06,z);
+    pin.scale.setScalar(.024);
+    pin.renderOrder = 14;
+    group.add(pin);
+    return material;
+  });
+  return {group,compiled:compileRoutePolyline(route.points),dispose(){
+    group.removeFromParent();
+    geometry.dispose(); map.dispose();
+    [...materials,...markers].forEach(material=>material.dispose());
+  }};
 }

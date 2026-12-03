@@ -9,3 +9,5 @@
 - The Esplanade model and comparison plate use [Gerald England's Waterhead Shell Shop photograph](https://commons.wikimedia.org/wiki/File:Waterhead_Shell_Shop_-_geograph.org.uk_-_3415475.jpg), CC BY-SA 2.0. The shop GLB and resized comparison photograph use the same licence.
 - Lakeside Picnic geometry and text signage are original. The operator image and logo are excluded.
 - [Wood Planks Grey](https://polyhaven.com/a/wood_planks_grey) by Rob Tuytel, Poly Haven CC0, supplies Waterhead's 512² WebP deck materials.
+
+V76 walker, Herdwick, waterfowl and dog revisions use original procedural geometry and material colours in the browser source. The route uses the existing Three.js dependency. No external model or texture files were added.

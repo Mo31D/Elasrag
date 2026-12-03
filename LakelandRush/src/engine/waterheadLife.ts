@@ -1,5 +1,6 @@
 import {fleeDirection,rememberedAlarm,type Threat} from '../game/crowdMotion';
 import * as THREE from 'three';
+import {sectionSurface} from './animalSurface';
 import {batchAnimalDetail} from './animalDetail';
 import type {BirdFlightPose,BirdAttitude} from './animalPlayer';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -61,8 +62,47 @@ function birdModel(swan:boolean,variant:number){
  const root=new THREE.Group(),body=new THREE.Group(),neck=new THREE.Group();root.add(body);body.add(neck);
  const plumage=material(swan?0xf3f1e8:variant%2?0x82705c:0x9a9c98),wingMat=material(swan?0xe0e2dc:0x635846),headMat=material(swan?0xf4f1e8:variant%2?0x8c7456:0x246252),beak=material(swan?0xe9932a:0xc3a33b),dark=material(0x25252a),feetMat=material(swan?0x363433:0xb36a32);
  function oval(g:THREE.Group,m:THREE.Material,x:number,y:number,z:number,a:number,b:number,c:number){const o=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),m);o.scale.set(a,b,c);o.position.set(x,y,z);g.add(o);return o;}
- oval(body,plumage,0,.22,.05,.29,.24,.56);const chest=material(swan?0xf6f4eb:variant%2?0x957e62:0x593c35),featherEdge=material(swan?0xf0eee5:0x796c5d),speculum=material(0x324e93,.42);oval(body,chest,0,.23,-.30,.245,.218,.28);const tail=oval(body,plumage,0,.26,.47,.18,.12,.23);tail.rotation.x=-.38;
- const wings:THREE.Group[]=[];for(const side of [-1,1]){const w=new THREE.Group();w.position.set(side*.16,.25,.02);body.add(w);const m=oval(w,wingMat,side*.055,0,.07,.17,.13,.40);m.rotation.y=side*.16;for(let k=0;k<5;k++){const feather=oval(w,featherEdge,side*(.09+k*.012),.035,.11+k*.048,.092,.055,.16);feather.rotation.y=side*.17;}if(!swan){oval(w,featherEdge,side*.16,.015,.15,.045,.048,.13);oval(w,speculum,side*.17,.02,.15,.039,.039,.097);}wings.push(w);}
+ const drake=!swan && variant%2===0;
+ const breast=new THREE.Color(swan?0xf6f3e9:drake?0x694437:0xa48361);
+ const flank=new THREE.Color(swan?0xf0f0e7:drake?0xaaa89e:0x9b805f);
+ const mantle=new THREE.Color(swan?0xd8dcd7:drake?0x615e56:0x66503e);
+ const plumageBody=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.93});
+ const hull=sectionSurface([
+   [-.54,.28,.008,.015],[-.48,.27,.14,.14],[-.35,.26,.235,.215],
+   [-.14,.235,.282,.226],[.10,.235,.286,.211],[.31,.245,.236,.17],
+   [.48,.26,.16,.105],[.61,.295,.088,.048],[.72,.325,.008,.005]
+ ],24,(z,up)=>flank.clone().lerp(breast,THREE.MathUtils.smoothstep(-z,.08,.40))
+     .lerp(mantle,THREE.MathUtils.smoothstep(up,.28,.90)));
+ body.add(new THREE.Mesh(hull,plumageBody));
+ const featherEdge=material(swan?0xe9eae3:drake?0x797768:0xb2946b);
+ const speculum=material(0x284883,.52);
+ const wings:THREE.Group[]=[];
+ for(const side of [-1,1]){
+   const wing=new THREE.Group();wing.position.set(side*.16,.25,.02);body.add(wing);
+   const folded=new THREE.Mesh(sectionSurface([
+     [-.25,0,.018,.025],[-.16,.012,.098,.10],[.025,.033,.134,.14],
+     [.20,.043,.119,.11],[.38,.055,.067,.061],[.54,.078,.006,.008]
+   ],18,(z,up,angle)=>{
+     const shade=mantle.clone();
+     if(swan) return shade.lerp(flank,.58+.18*up);
+     const bars=.5+.5*Math.cos(z*90+4*Math.sin(angle*2));
+     return shade.lerp(flank,drake?.25+.18*up:.18+.55*bars);
+   }),plumageBody);
+   folded.position.x=side*.043;folded.rotation.y=-side*.16;wing.add(folded);
+   // Long overlapping scapulars sweep back into a point over the tail.
+   for(let k=0;k<5;k++){
+     const plume=new THREE.Mesh(sectionSurface([[-.13,0,.012,.011],[-.065,0,.033,.025],
+       [.07,0,.038,.022],[.18,.006,.018,.010],[.23,.013,.001,.001]],8),featherEdge);
+     plume.position.set(side*(.053+.022*k),.143-.021*k,.09+.019*k);
+     plume.rotation.y=-side*.14;wing.add(plume);
+   }
+   if(!swan){
+     const border=oval(wing,featherEdge,side*.135,.008,.18,.023,.043,.138);
+     const flash=oval(wing,speculum,side*.146,.009,.18,.018,.030,.116);
+     border.rotation.y=flash.rotation.y=-side*.24;
+   }
+   wings.push(wing);
+ }
  const flightWings:THREE.Group[]=[],wingTips:THREE.Group[]=[];
  for(const side of [-1,1]){
   const w=new THREE.Group();w.position.set(side*.17,.26,0);body.add(w);
@@ -73,17 +113,48 @@ function birdModel(swan:boolean,variant:number){
   const tip=new THREE.Group();tip.position.set(side*span*.52,0,.035);w.add(tip);
   oval(tip,plumage,side*span*.17,0,0,span*.24,.042,.16);
   for(let k=0;k<8;k++){
-   const f=oval(tip,wingMat,side*span*(.075+k*.044),-.009,.09+k*.018,span*(.14+k*.008),.022,.105+k*.007);
-   f.rotation.y=-side*(.25+k*.055);
+   const primary=new THREE.Mesh(sectionSurface([
+     [-.11,0,.010,.010],[-.035,.006,.061,.021],[.14,.005,.069,.017],
+     [.27,-.003,.046,.012],[.38,-.012,.002,.002]
+   ],8),wingMat);
+   primary.scale.set(1,1,span*(.77+k*.028));
+   primary.position.set(side*span*(.025+k*.047),-.005-k*.001,.043+k*.003);
+   primary.rotation.y=side*(.47+k*.12);tip.add(primary);
   }
   w.visible=false;flightWings.push(w);wingTips.push(tip);
  }
- const neckHeight=swan?.77:.23;neck.position.set(0,.29,-.30);
- const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(0,0,0),new THREE.Vector3(0,neckHeight*.28,-.15),new THREE.Vector3(0,neckHeight*.72,-.13),new THREE.Vector3(0,neckHeight,-.06)]);
- neck.add(new THREE.Mesh(new THREE.TubeGeometry(curve,12,swan?.075:.085,8,false),headMat));
- oval(neck,headMat,0,neckHeight,-.12,.11,.105,.15);oval(neck,beak,0,neckHeight-.03,-.26,.064,.046,.12);oval(neck,dark,0,neckHeight-.058,-.27,.061,.006,.094);for(const side of [-1,1])oval(neck,dark,side*.026,neckHeight+.003,-.254,.009,.005,.012);if(!swan&&variant%2===0)oval(neck,material(0xe8e5d9),0,neckHeight*.36,-.12,.088,.028,.088);
- if(swan)oval(neck,dark,0,neckHeight-.005,-.215,.085,.055,.04);
- for(const side of [-1,1]){oval(neck,dark,side*.09,neckHeight+.025,-.16,.018,.018,.018);oval(neck,material(0xece5d9),side*.102,neckHeight+.030,-.167,.006,.006,.005);}
+ const neckHeight=swan?.79:.24;neck.position.set(0,.29,-.30);
+ // The swan neck narrows above the breast and bends forward under the crown.
+ const neckPath=new THREE.CatmullRomCurve3((swan?[[0,0,0],[0,.17,-.115],[0,.40,-.075],
+   [0,.61,.012],[0,.745,-.024],[0,.79,-.114]]:[[0,0,0],[0,.12,-.07],[0,.24,-.105]])
+   .map(([x,y,z])=>new THREE.Vector3(x,y,z)));
+ const neckTube=new THREE.TubeGeometry(neckPath,16,1,12,false);
+ const pos=neckTube.attributes.position,pt=new THREE.Vector3(),centre=new THREE.Vector3();
+ for(let row=0;row<=16;row++){
+   const t=row/16;neckPath.getPointAt(t,centre);
+   const radius=swan?.068+.055*(1-t)**3:.096-.020*t;
+   for(let col=0;col<=12;col++){
+     const i=row*13+col;pt.fromBufferAttribute(pos,i).sub(centre).multiplyScalar(radius).add(centre);
+     pos.setXYZ(i,pt.x,pt.y,pt.z);
+   }
+ }
+ neckTube.computeVertexNormals();neck.add(new THREE.Mesh(neckTube,headMat));
+ oval(neck,headMat,0,neckHeight,-.125,.103,.094,.134);
+ const bill=new THREE.Mesh(sectionSurface([
+   [-.376,-.033,.007,.005],[-.355,-.034,.044,.011],[-.315,-.029,.057,.016],
+   [-.26,-.019,.060,.025],[-.215,-.008,.050,.038],[-.195,-.007,.03,.024]
+ ],12),beak);bill.position.y=neckHeight;neck.add(bill);
+ oval(neck,dark,0,neckHeight-.035,-.355,.021,.009,.021);
+ if(drake)oval(neck,material(0xe6e5d8),0,neckHeight*.35,-.052,.095,.024,.091);
+ for(const side of [-1,1]){
+   if(!swan&&!drake){
+     const stripe=oval(neck,wingMat,side*.090,neckHeight+.018,-.112,.012,.014,.089);
+     stripe.rotation.y=side*.08;
+   }
+   if(swan)oval(neck,dark,side*.051,neckHeight+.006,-.207,.036,.029,.055);
+   oval(neck,dark,side*.09,neckHeight+.019,-.166,.016,.016,.017);
+   oval(neck,dark,side*.027,neckHeight-.001,-.268,.008,.003,.012);
+ }
  const feet:THREE.Group[]=[];for(const side of [-1,1]){const f=new THREE.Group();f.position.set(side*.12,.11,.04);body.add(f);oval(f,feetMat,0,-.11,0,.035,.13,.035);oval(f,feetMat,0,-.22,-.05,.083,.025,.12);for(let toe=-1;toe<=1;toe++){const t=oval(f,feetMat,toe*.043,-.223,-.145,.031,.017,.065);t.rotation.y=toe*.22;}feet.push(f);}
  batchAnimalDetail(root);return {root,body,neck,feet,wings,flightWings,wingTips};
 }

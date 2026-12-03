@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {sectionSurface} from './animalSurface';
 import {BoatAttendant} from './boatAttendant';
 import {ATTENDANT_STATION} from '../game/boatAttendant';
 import {compileRoutePolyline,sampleCompiledRoute,type CompiledRoute} from '../geo/projection';
@@ -15,9 +16,26 @@ export class PedestrianWorld{
  readonly attendant:BoatAttendant;
  private people:Person[]=[];private geos=new Set<THREE.BufferGeometry>();private mats=new Set<THREE.Material>();private materialCache=new Map<number,THREE.MeshStandardMaterial>();private time=0;
  private boxGeo=new THREE.BoxGeometry(1,1,1);private sphereGeo=new THREE.SphereGeometry(1,10,7);
+ // All dogs share the same coat and limb geometry, including during possession.
+ private dogBody=sectionSurface([[-.41,.51,.044,.061],[-.34,.49,.135,.18],[-.23,.43,.171,.211],
+   [-.06,.426,.182,.19],[.12,.459,.143,.149],[.27,.444,.162,.168],[.40,.454,.091,.125],[.44,.46,.009,.025]],16);
+ private dogHarness=sectionSurface([[-.112,.425,.184,.196],[-.076,.426,.186,.195]],16);
+ private dogHead=sectionSurface([[-.626,.526,.039,.028],[-.58,.529,.072,.048],[-.485,.548,.084,.065],
+   [-.444,.588,.111,.102],[-.363,.601,.132,.124],[-.278,.585,.088,.10],[-.242,.549,.020,.052]],14);
+ private dogTail=sectionSurface([[0,.015,.056,.061],[.10,.048,.062,.069],[.22,.105,.043,.056],
+   [.32,.169,.024,.032],[.38,.195,.003,.004]],12);
+ private dogLeg(hind:boolean){
+   const rings=[[-.348,.036,-.038],[-.29,.031,-.016],[-.203,.034,hind?.068:.006],
+     [-.14,.048,hind?.044:.007],[-.066,.060,hind?-.012:0],[.035,.080,0],[.08,.047,.005]];
+   const geo=new THREE.LatheGeometry(rings.map(([y,r])=>new THREE.Vector2(r,y)),10);
+   const pos=geo.attributes.position;
+   for(let i=0;i<pos.count;i++)pos.setZ(i,pos.getZ(i)*1.12+rings[i%rings.length][2]);
+   geo.computeVertexNormals();return geo;
+ }
+ private dogLegs=[this.dogLeg(false),this.dogLeg(true)];
  constructor(private scene:THREE.Scene,private ground:(x:number,z:number)=>number,private clear:Clear,private dogClear:Clear=clear){
   this.attendant=new BoatAttendant(scene,ground,clear);
-  this.geos.add(this.boxGeo);this.geos.add(this.sphereGeo);
+  for(const geometry of [this.boxGeo,this.sphereGeo,this.dogBody,this.dogHarness,this.dogHead,this.dogTail,...this.dogLegs])this.geos.add(geometry);
   const shore=realm.sidewalk.filter(p=>p.id===121559793||p.id===339185882||p.id===1567958533||p.id===1567958538);
   const specs=[...shore.map((p,i)=>({p,n:i===0?8:i===1?3:2})),...town.map(p=>({p,n:2}))];
   let i=0;
@@ -45,10 +63,23 @@ export class PedestrianWorld{
  private mesh(g:THREE.Group,sphere:boolean,c:number,x:number,y:number,z:number,a:number,b:number,d:number){const o=new THREE.Mesh(sphere?this.sphereGeo:this.boxGeo,this.material(c));o.position.set(x,y,z);o.scale.set(a,b,d);g.add(o);return o;}
  private makeDog(i:number,x:number,z:number):Dog{
   const root=new THREE.Group(),legs:THREE.Group[]=[],tail=new THREE.Group(),coat=[0xc1a67f,0x40352a,0xe2ded1,0x9a7048][i%4];this.scene.add(root);
-  const size=.75+(i%3)*.15;root.scale.setScalar(size);this.mesh(root,true,coat,0,.44,.04,.20,.24,.42);this.mesh(root,true,coat,0,.53,-.32,.15,.20,.18);this.mesh(root,true,coat,0,.45,-.47,.14,.11,.19);this.mesh(root,true,0x242323,0,.46,-.60,.07,.055,.05);for(const side of [-1,1]){this.mesh(root,true,0x211d19,side*.096,.585,-.455,.022,.021,.014);this.mesh(root,true,0xe9d7b9,side*.093,.59,-.467,.006,.006,.004);}this.mesh(root,true,0x302821,0,.40,-.52,.09,.018,.115);
-  for(const side of [-1,1]){const ear=this.mesh(root,true,coat,side*.145,.53,-.30,.075,.15,.085);ear.rotation.z=side*.32;for(const zz of [-.24,.26]){const g=new THREE.Group();g.position.set(side*.14,.36,zz);root.add(g);this.mesh(g,false,coat,0,-.16,0,.105,.32,.11);legs.push(g);}}
-  tail.position.set(0,.46,.38);root.add(tail);const t=this.mesh(tail,true,coat,0,.07,.20,.065,.07,.26);t.rotation.x=-.5;
-  this.mesh(root,false,0xb5483c,0,.48,-.26,.31,.08,.15);
+  root.scale.setScalar(.75+(i%3)*.15);
+  const fur=this.material(coat);
+  root.add(new THREE.Mesh(this.dogBody,fur),new THREE.Mesh(this.dogHead,fur),
+    new THREE.Mesh(this.dogHarness,this.material(0x904438)));
+  this.mesh(root,true,0x282524,0,.538,-.625,.043,.031,.024);
+  for(const side of [-1,1]){
+    this.mesh(root,true,0x211d19,side*.104,.620,-.455,.017,.017,.014);
+    const ear=this.mesh(root,true,coat,side*.13,.562,-.337,.041,.108,.065);
+    ear.rotation.z=side*.18;ear.rotation.x=-.22;
+    for(let j=0;j<2;j++){
+      const leg=new THREE.Group();leg.position.set(side*.122,.37,j===0?-.205:.267);
+      leg.add(new THREE.Mesh(this.dogLegs[j],fur));
+      this.mesh(leg,true,coat,0,-.335,-.054,.044,.034,.075);
+      root.add(leg);legs.push(leg);
+    }
+  }
+  tail.position.set(0,.48,.35);tail.add(new THREE.Mesh(this.dogTail,fur));root.add(tail);
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,0,0,0,0,0,0],3));const mat=new THREE.LineBasicMaterial({color:0x55483b});const lead=new THREE.Line(geometry,mat);lead.frustumCulled=false;this.geos.add(geometry);this.mats.add(mat);this.scene.add(lead);root.visible=lead.visible=false;
   return {root,legs,tail,lead,x,z,yaw:0,phase:i};
  }
@@ -124,8 +155,9 @@ export class PedestrianWorld{
     if(l>.12){const step=Math.min(l,dt*(p.yieldTime>0?3.5:1.55)),x=d.x+dx/l*step,z=d.z+dz/l*step;if(this.clear(x,z)&&this.dogClear(x,z)&&(!busBlocked(x,z)||forecastRisk(x,z,forecast)<forecastRisk(d.x,d.z,forecast))){d.x=x;d.z=z;d.yaw=Math.atan2(-dx,-dz);d.phase+=dt*10;}}
     d.root.position.set(d.x,Math.max(.45,this.ground(d.x,d.z)),d.z);d.root.rotation.y=d.yaw;d.root.visible=d.lead.visible=this.dogClear(d.x,d.z)&&Math.hypot(p.x-d.x,p.z-d.z)<3.5;
     for(let j=0;j<4;j++)d.legs[j].rotation.x=l>.15?Math.sin(d.phase+(j%2)*Math.PI+(j>1?Math.PI:0))*(p.yieldTime>0?.72:.45):0;d.tail.rotation.y=Math.sin(this.time*7+d.phase)*.42;
-    const pos=d.lead.geometry.getAttribute('position'),hx=p.x+Math.cos(p.yaw)*.32,hz=p.z-Math.sin(p.yaw)*.32,hy=p.root.position.y+.86,dy=d.root.position.y+.50*d.root.scale.y;
-    pos.setXYZ(0,hx,hy,hz);pos.setXYZ(1,(hx+d.x)/2,(hy+dy)/2-.17,(hz+d.z)/2);pos.setXYZ(2,d.x,dy,d.z);pos.needsUpdate=true;
+    const pos=d.lead.geometry.getAttribute('position'),hx=p.x+Math.cos(p.yaw)*.32,hz=p.z-Math.sin(p.yaw)*.32,hy=p.root.position.y+.86;
+    const size=d.root.scale.y,anchorX=d.x-Math.sin(d.yaw)*.094*size,anchorZ=d.z-Math.cos(d.yaw)*.094*size,dy=d.root.position.y+.621*size;
+    pos.setXYZ(0,hx,hy,hz);pos.setXYZ(1,(hx+anchorX)/2,(hy+dy)/2-.17,(hz+anchorZ)/2);pos.setXYZ(2,anchorX,dy,anchorZ);pos.needsUpdate=true;
    }
   }
  }
