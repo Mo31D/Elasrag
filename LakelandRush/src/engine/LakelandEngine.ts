@@ -23,6 +23,7 @@ import {highestSolid,blocksMove,cameraFraction,WALK_RADIUS,FLIGHT_RADIUS,CAMERA_
 import { createBlackSheepInterior } from './shopInterior';
 import {createLakesidePicnicInterior} from './picnicInterior';
 import {PICNIC_ENTRY, picnicServicePose} from '../game/picnicInteraction';
+import {PICNIC_TREATS_ANCHOR} from '../game/picnicLayout';
 import navigation from '../data/ambleside-navigation.json';
 import { createAtmosphere } from './atmosphere';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -1266,6 +1267,16 @@ export class LakelandEngine {
     if(pos.z<-1||pos.z>1||Math.abs(pos.x)>.82||Math.abs(pos.y)>.81)return undefined;
     return {x:(pos.x+1)*50,y:(1-pos.y)*50};
   }
+  private picnicShelfMarker(){
+    if(this.shopKind!=='lakeside-picnic'||this.purchase||this.businessPanel||this.gameState!=='playing')return undefined;
+    const a=PICNIC_TREATS_ANCHOR;
+    if(Math.hypot(this.shopPosition.x-a.x,this.shopPosition.z-a.z)>3.2)return undefined;
+    const p=new THREE.Vector3(a.x,a.y,a.z);
+    this.camera.updateMatrixWorld(true);
+    if(p.clone().applyMatrix4(this.camera.matrixWorldInverse).z>=0)return undefined;
+    p.project(this.camera);
+    return p.z>=-1&&p.z<=1&&Math.abs(p.x)<.87&&Math.abs(p.y)<.84?{x:(p.x+1)*50,y:(1-p.y)*50}:undefined;
+  }
   public toggleShop(): void {
     if(this.purchase||this.leisureSeat||this.animal)return;
     if(this.picnicLoading){this.leaveShop();this.actionCallout='';this.calloutTimer=0;this.pushHudSnapshot();return;}
@@ -1721,7 +1732,7 @@ export class LakelandEngine {
 
     this.adaptGraphics(rawDt);
     if(this.guide){this.renderGuideFrame(Math.min(rawDt,.12));this.scheduleNextFrame();return;}
-    if(this.businessPanel){this.renderer.render(this.scene,this.camera);this.scheduleNextFrame();return;}
+    if(this.businessPanel){this.renderer.render(this.shop?.scene??this.scene,this.camera);this.scheduleNextFrame();return;}
     if(this.guideReturning){this.scheduleNextFrame();return;}
     this.elapsedTime += dt;
     this.materials.waterUniforms.uTime.value = this.elapsedTime;
@@ -2594,6 +2605,7 @@ export class LakelandEngine {
       insideShop: this.inShop,
       canEnterShop: this.nearShopDoor(),
       picnicDoor: this.picnicDoorMarker(),
+      picnicShelf: this.picnicShelfMarker(),
       picnicIndoor: this.shopKind==='lakeside-picnic',
       nearPicnicDoor: this.nearPicnicEntrance(),
       canTalkAttendant:this.canTalkAttendant(),

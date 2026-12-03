@@ -1,10 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {picnicWalkable} from './picnicLayout';
+import {picnicWalkable,PICNIC_DEPTH,PICNIC_FRONT_Z,PICNIC_REAR_Z,PICNIC_PLACEMENTS,PICNIC_BLOCKERS} from './picnicLayout';
 import {picnicAssets} from '../../scripts/picnic-bundle.mjs';
-test('picnic customer access and fixture collision',()=>{
-  for(const [x,z] of [[0,-.62],[0,-3],[-1.43,-3.34],[2,-6],[-3.09,-3.32]])assert.equal(picnicWalkable(x,z),true,`customer path ${x},${z}`);
-  for(const [x,z] of [[0,-8.5],[4.2,-2],[-2.37,-3.5],[.85,-5.2],[3.9,-1],[-3.8,-3],[-3.5,-1],[0,0]])assert.equal(picnicWalkable(x,z),false,`blocked ${x},${z}`);
+test('shallow customer room has clear aisles and keeps fixtures out of walking paths',()=>{
+  for(const [x,z] of [[0,-.62],[0,-2.80],[-1.43,-2.15],[2,-2.5],[2.20,-3.0]])assert.equal(picnicWalkable(x,z),true,`customer path ${x},${z}`);
+  for(const [x,z] of [[0,-4.15],[4.2,-2],[-2.37,-2.25],[2.85,-2.2],[3.9,-1],[-3.8,-3],[-3.5,-1],[0,0]])assert.equal(picnicWalkable(x,z),false,`blocked ${x},${z}`);
+});
+test('the 4 m room preserves the J9 and beverage refrigerator footprint sizes',()=>{
+  assert.equal(PICNIC_DEPTH,4);
+  assert.ok(Math.abs(PICNIC_REAR_Z-PICNIC_FRONT_Z+4)<1e-9);
+  for(const key of ['j9-case','fridge-double-silver-red','fridge-single-black']){
+    assert.equal(PICNIC_PLACEMENTS[key]?.sx,undefined);
+    assert.equal(PICNIC_PLACEMENTS[key]?.sz,undefined);
+  }
+  const [x0,x1,z0,z1]=PICNIC_BLOCKERS['j9-case'];
+  assert.ok(Math.abs((x1-x0)-.723)<.006&&Math.abs((z1-z0)-1.656)<.006);
 });
 test('uploaded J9 assets extract without missing entries',()=>{
   const assets=picnicAssets();assert.equal(assets.size,7);

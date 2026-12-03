@@ -1,7 +1,8 @@
 import {smooth} from './leisure';
+import {PICNIC_COUNTER_AISLE_Z} from './picnicLayout';
 
 export const PICNIC_ENTRY = [0, -.62] as const;
-const AISLE_Z = -3.30;
+const AISLE_Z = PICNIC_COUNTER_AISLE_Z;
 const COUNTER_X = -1.64;
 export const PICNIC_HANDOFF = 2.18;
 export const PICNIC_SERVICE_SECONDS = 4.35;

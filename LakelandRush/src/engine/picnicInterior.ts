@@ -3,11 +3,12 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {createRunnerModel,animateRunnerRig} from './models';
 
 const ROOT=import.meta.env.BASE_URL+'assets/lakeside-picnic-v4/';
-import {picnicWalkable} from '../game/picnicLayout';
+import {picnicWalkable,PICNIC_PLACEMENTS,picnicPosition,PICNIC_VENDOR} from '../game/picnicLayout';
+import {layoutPicnicSampleStock} from './picnicStock';
 import {createIceCream,reachHand} from './leisure';
 function disposeObjects(root:THREE.Object3D,borrowed:Set<THREE.Texture>){
   const gs=new Set<THREE.BufferGeometry>(),ms=new Set<THREE.Material>(),ts=new Set<THREE.Texture>();
-  root.traverse(o=>{if(o instanceof THREE.Mesh){gs.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])ms.add(m);}});
+  root.traverse(o=>{if(o instanceof THREE.Mesh){if(o instanceof THREE.InstancedMesh)o.dispose();gs.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])ms.add(m);}});
   for(const m of ms){for(const v of Object.values(m))if(v instanceof THREE.Texture&&!borrowed.has(v))ts.add(v);m.dispose();}
   gs.forEach(g=>g.dispose());ts.forEach(t=>{t.dispose();const data=t.source.data;if(typeof ImageBitmap!=='undefined'&&data instanceof ImageBitmap)data.close();});root.clear();
 }
@@ -30,8 +31,30 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
     for(const result of results)if(result.status==='fulfilled')scene.add(result.value);
     if(signal.aborted||results.some(r=>r.status==='rejected'))throw Error('Picnic interior load cancelled or incomplete');
     const [fixtures,ceiling,stock,apron]=results.map(r=>(r as PromiseFulfilledResult<THREE.Group>).value);
-    fixtures.name='Fixed shop fittings and 538 slot anchors';ceiling.name='Interior V ceiling';stock.name='Replaceable sample stock';
-    const vendor=createRunnerModel(shadow);vendor.root.name='Lakeside Picnic seller';vendor.root.position.set(-3.09,0,-3.32);vendor.root.rotation.y=-Math.PI/2;
+    fixtures.name='Measured shop shell, fixtures and shelf anchors';ceiling.name='Interior V ceiling';
+    stock.name='Nine J9 trays';
+    const anchors:THREE.Object3D[]=[];
+    for(const child of [...fixtures.children,...ceiling.children,...stock.children]){
+      // The original meshes store world-aligned authoring coordinates baked
+      // into their vertices, while the slot empties carry their own position.
+      const nodeZone=String(child.userData.zone??child.userData.fixtureOrProxyGroup??'');
+      const isJ9Stock=child.parent===stock&&child.name.startsWith('j9-stock__');
+      if(child.parent===stock&&!isJ9Stock){child.visible=false;continue;}
+      const plan=PICNIC_PLACEMENTS[isJ9Stock?'j9-case':nodeZone];
+      if(plan===null){child.visible=false;continue;}
+      if(!plan)continue;
+      if(child.name.startsWith('slot__')){
+        const [x,z]=picnicPosition(child.position.x,child.position.z,plan);
+        child.position.set(x,child.position.y,z);
+        if(nodeZone!=='j9-case')anchors.push(child);
+      }else{
+        child.scale.x*=plan.sx??1;child.scale.z*=plan.sz??1;
+        child.position.x+=plan.tx??0;child.position.z+=plan.tz??0;
+      }
+    }
+    scene.add(layoutPicnicSampleStock(anchors));
+
+    const vendor=createRunnerModel(shadow);vendor.root.name='Lakeside Picnic seller';vendor.root.position.set(PICNIC_VENDOR.x,0,PICNIC_VENDOR.z);vendor.root.rotation.y=-Math.PI/2;
     vendor.backpack.visible=false;vendor.scarfTail.visible=false;vendor.flightSuit.visible=false;
     vendor.root.traverse(o=>{if(o instanceof THREE.Mesh)for(const m of Array.isArray(o.material)?o.material:[o.material])if(m instanceof THREE.MeshStandardMaterial){const c=m.color.getHex();if([0x34625d,0x293f41,0x528078].includes(c))m.color.setHex(0x303a36);}});
     vendor.bodyPivot.add(apron);scene.add(vendor.root);
@@ -59,7 +82,7 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
     box(0,-.18,23,60,.12,16,mat(0x779da9));
     scene.add(new THREE.HemisphereLight(0xfff4e5,0x726c62,2.1));
     const key=new THREE.DirectionalLight(0xfff1df,2.0);key.position.set(1,5,2);scene.add(key);
-    const fill=new THREE.PointLight(0xffe6cc,18,11);fill.position.set(0,2.75,-4.8);scene.add(fill);
+    const fill=new THREE.DirectionalLight(0xffe6cc,.72);fill.position.set(-2.8,3,-2);scene.add(fill);
     return {scene,available:picnicWalkable,dispose,update(dt:number,time:number,x:number,z:number,serve=0,transfer=0){
       const dx=x-vendor.root.position.x,dz=z-vendor.root.position.z;
       const desired=Math.atan2(-dx,-dz),base=-Math.PI/2;

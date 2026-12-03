@@ -9,6 +9,7 @@ import type {WorldChunkData} from './types/game';
 import { GameHUD } from './components/GameHUD';
 import {GuideOverlay} from './components/GuideOverlay';
 import {BusinessPanel} from './components/BusinessPanel';
+import {PicnicShelf} from './components/PicnicShelf';
 import {BUSINESS_PROFILES,type BusinessProfile} from './data/businessProfiles';
 import {readGuideShare} from './geo/guideRouting';
 import { InteractiveMapModal } from './components/InteractiveMapModal';
@@ -105,6 +106,7 @@ export default function App() {
   const [showMapModal, setShowMapModal] = useState(false);
   const [showGuide,setShowGuide]=useState(false);
   const [business,setBusiness]=useState<BusinessProfile|null>(null);
+  const [showPicnicShelf,setShowPicnicShelf]=useState(false);
   const [guideKey,setGuideKey]=useState(0);
   const [guideClosing,setGuideClosing]=useState(false);
   const [guideInitial,setGuideInitial]=useState(()=>readGuideShare(window.location.href));
@@ -193,7 +195,7 @@ export default function App() {
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
       }
-      setShowMapModal(false);setShowGuide(false);setBusiness(null);
+      setShowMapModal(false);setShowGuide(false);setBusiness(null);setShowPicnicShelf(false);
       setShowSettingsModal(false);
       setShowTutorialModal(false);
       setIsPhotoMode(false);
@@ -258,6 +260,11 @@ export default function App() {
 
   const closeGuide=useCallback(async(keep=false)=>{if(guideClosing)return;setGuideClosing(true);try{await engineRef.current?.closeGuide(keep);}finally{setShowGuide(false);setGuideClosing(false);setGuideInitial(null);}},[guideClosing]);
   const openGuide=()=>{if(engineRef.current?.openGuide())setShowGuide(true);};
+  const closePicnicShelf=useCallback(()=>{
+    engineRef.current?.setBusinessPanel(false);setShowPicnicShelf(false);
+    requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>('[data-testid="picnic-shelf-marker"]')?.focus());
+  },[]);
+  const openPicnicShelf=()=>{if(!hud.picnicShelf)return;engineRef.current?.setBusinessPanel(true);setShowPicnicShelf(true);};
   const closeBusiness=useCallback(()=>{engineRef.current?.setBusinessPanel(false);setBusiness(null);},[]);
   const openBusiness=(id:string)=>{const profile=BUSINESS_PROFILES[id];if(!profile)return;engineRef.current?.setBusinessPanel(true);setBusiness(profile);};
   const businessDirections=()=>{if(!business)return;const engine=engineRef.current;if(!engine)return;const from={id:'player',name:'Current location',x:hud.playerX,z:hud.playerZ};if(!showGuide&&!engine.openGuide())return;setGuideInitial({from,to:business.target,mode:'walk'});setGuideKey(k=>k+1);setShowGuide(true);closeBusiness();};
@@ -300,6 +307,7 @@ export default function App() {
   // Global keyboard shortcuts (Title start, Pause, Restart, Mute)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if(showPicnicShelf)return; // the native dialog handles cancellation
       if(business){if(e.code==='Escape'){e.preventDefault();closeBusiness();}return;}
       if(showGuide){if(e.code==='Escape'){e.preventDefault();void closeGuide(false);}return;}
       const anyModal = showMapModal || showSettingsModal || showTutorialModal;
@@ -339,7 +347,7 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
-    closeTravelMap,closeGuide,showGuide,business,closeBusiness,
+    closeTravelMap,closeGuide,showGuide,business,closeBusiness,showPicnicShelf,
     handlePause,
     handleResume,
     handleStartCurrentRun,
@@ -351,10 +359,10 @@ export default function App() {
 
   useEffect(()=>{
     const clearLook=()=>{const pointer=lookPointer.current;lookPointer.current=null;engineRef.current?.setAnimalLookHeld(false);const mount=mountRef.current;if(pointer&&mount?.hasPointerCapture(pointer.id))mount.releasePointerCapture(pointer.id);};
-    if(gameState!=='playing'||business||showGuide||showMapModal||showSettingsModal||showTutorialModal)clearLook();
+    if(gameState!=='playing'||business||showPicnicShelf||showGuide||showMapModal||showSettingsModal||showTutorialModal)clearLook();
     window.addEventListener('blur',clearLook);document.addEventListener('visibilitychange',clearLook);
     return()=>{window.removeEventListener('blur',clearLook);document.removeEventListener('visibilitychange',clearLook);};
-  },[gameState,business,showGuide,showMapModal,showSettingsModal,showTutorialModal]);
+  },[gameState,business,showPicnicShelf,showGuide,showMapModal,showSettingsModal,showTutorialModal]);
   return (
     <div className="relative w-full h-full overflow-hidden bg-slate-950">
       {/* Isolated WebGL Viewport */}
@@ -420,7 +428,7 @@ export default function App() {
       )}
 
       {/* Active Gameplay HUD */}
-      {gameState === 'playing' && !showGuide && !business && (
+      {gameState === 'playing' && !showGuide && !business && !showPicnicShelf && (
         <GameHUD
           hud={hud}
           waypoint={waypoint} onClearWaypoint={()=>{setWaypoint(null);engineRef.current?.clearGuideLine();}}
@@ -468,10 +476,12 @@ export default function App() {
           onToggleExploreView={() => engineRef.current?.toggleExploreView()}
           onToggleExploreLabels={() => engineRef.current?.toggleExploreLabels()}
           onShopDoor={() => engineRef.current?.toggleShop()}
+          onPicnicShelf={openPicnicShelf}
         />
       )}
 
       {showGuide&&engineRef.current&&<GuideOverlay key={guideKey} onBusiness={openBusiness} engine={engineRef.current} player={{id:'player',name:'Current location',x:hud.playerX,z:hud.playerZ}} initial={guideInitial} onClose={keep=>void closeGuide(keep)} onFollow={target=>{setWaypoint(target);void closeGuide(true);}}/>}
+      {showPicnicShelf&&<PicnicShelf onClose={closePicnicShelf}/>}
       {business&&<BusinessPanel profile={business} onClose={closeBusiness} onDirections={businessDirections} canBuy={!showGuide&&!!hud.canBuyIce} onVirtualBuy={()=>{closeBusiness();engineRef.current?.leisureAction('buy');}}/>}
       {guideClosing&&<div className="fixed inset-0 z-40 bg-slate-950/70 flex items-center justify-center text-white">Returning to your location…</div>}
       {/* Pause & Photo Mode Modal */}

@@ -143,7 +143,30 @@ try{
    const leave=page.getByRole('button',{name:'Leave shop',exact:true});
    await leave.waitFor({timeout:60000});
    assert.equal(await page.getByRole('button',{name:'Cancel purchase',exact:true}).count(),0,'E enters without starting a purchase');
+   // In the shallower customer room, walk towards the coolers and turn to the sweets shelf.
+   await page.keyboard.down('w');try{await page.waitForTimeout(1750);}finally{await page.keyboard.up('w');}
+   for(let i=0;i<2;i++){
+     await page.mouse.move(120,310);await page.mouse.down();await page.mouse.move(270,310,{steps:5});await page.mouse.up();
+   }
+   const shelfMarker=page.getByTestId('picnic-shelf-marker');
+   await shelfMarker.waitFor({timeout:25000});
+   // The browse experience must work even if the shop's image CDN is unavailable.
+   await page.route('https://www.lakesidepicnic.co.uk/**/*.webp',r=>r.abort());
+   await shelfMarker.tap();
+   const shelf=page.getByRole('dialog',{name:'Romney’s Kendal Mint Cake'});
+   await shelf.getByRole('button',{name:/Brown Kendal Mint Cake/}).click();
+   const shopLink=shelf.getByRole('link',{name:/View on shop site/});
+   assert.equal(await shopLink.getAttribute('href'),'https://www.lakesidepicnic.co.uk/products/brown-kendal-mint-cake-85g/index.html');
+   await shelf.getByTestId('picnic-pack-fallback').waitFor();
+   await shelf.getByRole('button',{name:'Add to virtual basket'}).click();
+   await shelf.getByText('1 virtual item',{exact:true}).waitFor();
+   await page.screenshot({path:dir+'/picnic-product-shelf.png'});
+   await page.keyboard.press('Escape');await shelf.waitFor({state:'hidden'});
+   await shelfMarker.tap();await shelf.getByText('1 virtual item',{exact:true}).waitFor();
+   await shelf.getByRole('button',{name:'Close shelf'}).click();
    await leave.click();
+   await page.unroute('https://www.lakesidepicnic.co.uk/**/*.webp');
+   console.log('PASS: shallow shop entry, interactive sweets shelf and offline image fallback');
 
    await buy.click({timeout:60000});
    await page.getByRole('button',{name:'Cancel purchase',exact:true}).click();

@@ -1,5 +1,10 @@
 # Browser development changelog
 
+## Lakeside Picnic shallow fit-out and shelf pilot
+- Model the public room at roughly four metres door-to-wall; unchanged exterior frontage is about nine metres. Preserve the metres-scale J9 and refrigerators, adapt modular fixtures, re-route the virtual handoff, and retain the lower-middle V ceiling.
+- One proximity-gated magnifier opens the Romney’s Kendal Mint Cake shelf with three official product pages. The session basket is virtual only, with a fallback for unavailable catalogue photos.
+- Density and shelf assignment are initial design choices, not a measured stock survey. No inventory, real ordering, or payment integration.
+
 ## Lakeside Picnic doorway and virtual service
 - Accessible icon-only entry and virtual-ice buttons are projected onto the actual shop door; E enters, and the cone starts a separate virtual purchase.
 - The purchase uses the same on-demand V4 room, J9 and apron-clad vendor as free exploration. A short customer-side camera sequence shows the handoff, then returns outdoors with the existing ice-cream and seating mechanics intact.

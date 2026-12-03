@@ -52,6 +52,7 @@ export interface GameHUDProps {
   onToggleExploreView: () => void;
   onToggleExploreLabels: () => void;
   onShopDoor: () => void;
+  onPicnicShelf: () => void;
   onExploreHere: () => void;
 }
 
