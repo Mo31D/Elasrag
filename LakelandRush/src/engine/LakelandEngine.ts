@@ -27,7 +27,7 @@ import {PICNIC_TREATS_ANCHOR} from '../game/picnicLayout';
 import navigation from '../data/ambleside-navigation.json';
 import { createAtmosphere } from './atmosphere';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import {anchoredSun,pixelRatioLimit,recoveryAction,preferredRatio,adaptRatio,type RenderTier} from './renderPolicy';
+import {anchoredSun,recoveryAction,qualityProfile,qualityRatio,classifyConnection,initialAutoLevel,nextAutoLevel,streamLimit,type QualityLevel,type ConnectionClass,type RenderTier} from './renderPolicy';
 import {
   applyCollisionPenalty,
   awardFlowEvent,
@@ -228,7 +228,29 @@ export class LakelandEngine {
   private readonly mobileDevice = navigator.maxTouchPoints > 0 && (matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent));
   private safeGraphics=new URLSearchParams(window.location.search).get('safe')==='1';
   private renderTier():RenderTier{return this.safeGraphics?'compatibility':this.mobileDevice?'mobile':'desktop';}
-  private pixelCap(){return pixelRatioLimit(this.container.clientWidth||window.innerWidth,this.container.clientHeight||window.innerHeight,window.devicePixelRatio||1,this.renderTier());}
+  private autoLevel:QualityLevel='medium';
+  private goodQualityWindows=0;
+  private gpuRenderLimit=4096;
+  private connectionClass:ConnectionClass='unknown';
+  private nextNetworkSample=0;
+  private getConnection():ConnectionClass{
+    const now=performance.now();if(now<this.nextNetworkSample)return this.connectionClass;this.nextNetworkSample=now+8000;
+    const nav=navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string;downlink?:number;rtt?:number};deviceMemory?:number};
+    // Safari has no Network Information API. Use passive same-origin transfers, never a speed-test download.
+    const samples=(performance.getEntriesByType('resource') as PerformanceResourceTiming[]).filter(r=>r.name.startsWith(location.origin+'/')&&r.transferSize>=65536&&r.duration>15&&now-r.responseEnd<120000).slice(-8).map(r=>r.transferSize*8/r.duration/1000).sort((a,b)=>a-b);
+    this.connectionClass=classifyConnection(nav.connection??{},samples.length?samples[Math.floor(samples.length/2)]:undefined);return this.connectionClass;
+  }
+  private resetAutoLevel(){const nav=navigator as Navigator & {deviceMemory?:number};this.autoLevel=initialAutoLevel(this.isSoftwareGl?'compatibility':this.renderTier(),nav.hardwareConcurrency||4,nav.deviceMemory,this.getConnection());this.goodQualityWindows=0;}
+  private effectiveQuality():QualityLevel{return this.safeGraphics||this.isSoftwareGl?'low':this.settings.graphics==='auto'?this.autoLevel:this.settings.graphics;}
+  private pixelCap(){return qualityRatio(this.container.clientWidth||window.innerWidth,this.container.clientHeight||window.innerHeight,window.devicePixelRatio||1,this.isSoftwareGl?'compatibility':this.renderTier(),this.effectiveQuality(),this.gpuRenderLimit);}
+  private textureAnisotropy(){return Math.min(this.renderer.capabilities.getMaxAnisotropy(),qualityProfile(this.effectiveQuality()).anisotropy);}
+  private updateTextureQuality(root?:THREE.Object3D){
+    if(!this.renderer)return;const level=this.textureAnisotropy(),maps=new Set<THREE.Texture>();
+    const collect=(v:unknown)=>{if(v instanceof THREE.Texture&&v.generateMipmaps)maps.add(v);};
+    if(!root){for(const v of Object.values(this.textures??{}))collect(v);for(const set of [this.buildingSurfaces?.wall,this.buildingSurfaces?.roof,this.buildingSurfaces?.deck])for(const v of Object.values(set??{}))collect(v);for(const t of this.roofDetailMaps)collect(t);}
+    for(const obj of root?[root]:[this.scene,this.shop?.scene])obj?.traverse(o=>{if(o instanceof THREE.Mesh)for(const m of Array.isArray(o.material)?o.material:[o.material])for(const v of Object.values(m))collect(v);});
+    for(const t of maps)if(t.anisotropy!==level){t.anisotropy=level;t.needsUpdate=true;}
+  }
   private autoPixelRatio=1;
   private qualityTime=0;
   private qualityFrames=0;
@@ -240,7 +262,7 @@ export class LakelandEngine {
   private guideLine:ReturnType<typeof buildGuideLine>|null=null;
   private guideReturning=false;
   private flightBoost=1;
-  private chunkRadius(){return this.safeGraphics||this.mobileDevice||this.settings.graphics==='low'?1:2;}
+  private chunkRadius(){const radius=qualityProfile(this.effectiveQuality()).radius;return this.settings.graphics==='auto'&&this.getConnection()==='constrained'?1:radius;}
   private disposed = false;
   private resizeObserver: ResizeObserver | null = null;
   private frameId = 0;
@@ -369,8 +391,8 @@ export class LakelandEngine {
       const height = Math.max(1, this.container.clientHeight || window.innerHeight);
 
       this.renderer = new THREE.WebGLRenderer({
-        antialias: !this.mobileDevice&&!this.safeGraphics,
-        powerPreference: this.mobileDevice||this.safeGraphics?'default':'high-performance',
+        antialias: !this.safeGraphics&&(!this.mobileDevice||['high','ultra'].includes(this.settings.graphics)),
+        powerPreference: this.safeGraphics||this.settings.graphics==='low'||(this.mobileDevice&&this.settings.graphics==='auto')?'default':'high-performance',
         stencil:false,
         preserveDrawingBuffer:false,
       });
@@ -378,6 +400,9 @@ export class LakelandEngine {
       const gl=this.renderer.getContext();
       const ext=gl.getExtension('WEBGL_debug_renderer_info');
       this.isSoftwareGl=/SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(String(gl.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER)));
+      const viewport=gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array;
+      this.gpuRenderLimit=Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),viewport[0],viewport[1]);
+      this.resetAutoLevel();
       this.renderer.domElement.dataset.testid='world-renderer';
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -409,8 +434,8 @@ export class LakelandEngine {
 
       this.sunLight = new THREE.DirectionalLight(0xfff1d6, 2.2);
       this.sunLight.position.set(160, 220, 120);
-      this.sunLight.castShadow = !this.isSoftwareGl&&!this.mobileDevice&&!this.safeGraphics&&this.settings.graphics!=='low';
-      this.sunLight.shadow.mapSize.set(1024, 1024);
+      this.sunLight.castShadow = false;
+      this.sunLight.shadow.mapSize.set(512, 512);
       const d = 75;
       this.sunLight.shadow.camera.left = -d;
       this.sunLight.shadow.camera.right = d;
@@ -423,7 +448,8 @@ export class LakelandEngine {
       this.scene.add(this.sunLight);
       this.scene.add(this.sunLight.target);
 
-      const maxAniso = Math.min(this.renderer.capabilities.getMaxAnisotropy(),this.safeGraphics?2:this.mobileDevice?4:8);
+      this.applyGraphicsPreset();
+      const maxAniso = this.textureAnisotropy();
       this.textures = createProceduralTextureSet(maxAniso);
       const [surfaceResult, regionResult] = await Promise.allSettled([
         loadBuildingSurfaces(maxAniso),
@@ -445,7 +471,7 @@ export class LakelandEngine {
         this.region.terrain,
         this.region.lake,
         this.materials,
-        this.safeGraphics?2:this.mobileDevice?1:0,
+        qualityProfile(this.effectiveQuality()).detail,
       );
       this.terrainMesh = terrainMesh;
       this.terrainSurface=surfaceAt;
@@ -647,7 +673,7 @@ export class LakelandEngine {
 
     this.sound.updateSettings(next);
     if (weatherChanged) this.applyWeatherPreset(next.weather);
-    if (gfxChanged) this.applyGraphicsPreset();
+    if (gfxChanged) {if(next.graphics==='auto')this.resetAutoLevel();this.applyGraphicsPreset();}
   }
 
   public applyWeatherPreset(weather: WeatherPreset): void {
@@ -779,25 +805,31 @@ export class LakelandEngine {
   private applyGraphicsPreset(): void {
     if (!this.renderer) return;
     this.qualityTime=0;this.qualityFrames=0;
-    const preset=this.settings.graphics,dpr=window.devicePixelRatio||1;
-    const limited=this.mobileDevice||this.safeGraphics;
-    const cap=this.pixelCap();
-    const requested=preferredRatio(this.renderTier(),preset,dpr,cap);
-    this.autoPixelRatio=this.isSoftwareGl?Math.min(1,requested):requested;
+    const level=this.effectiveQuality(),profile=qualityProfile(level);
+    this.autoPixelRatio=this.pixelCap();
     this.renderer.setPixelRatio(this.autoPixelRatio);
-    this.renderer.shadowMap.enabled=!limited&&!this.isSoftwareGl&&preset!=='low';
-    if(this.sunLight){this.sunLight.castShadow=this.renderer.shadowMap.enabled;if(!this.sunLight.castShadow&&this.sunLight.shadow.map){this.sunLight.shadow.map.dispose();this.sunLight.shadow.map=null;}}
+    const shadowSize=Math.min(profile.shadow,this.renderer.capabilities.maxTextureSize);
+    this.renderer.shadowMap.enabled=shadowSize>0&&!this.safeGraphics&&!this.isSoftwareGl;
+    if(this.sunLight){
+      const shadow=this.sunLight.shadow,enabled=this.renderer.shadowMap.enabled;
+      if(shadow.map&&(!enabled||shadow.mapSize.x!==shadowSize)){shadow.map.dispose();shadow.map=null;}
+      this.sunLight.castShadow=enabled;
+      if(enabled){shadow.mapSize.set(shadowSize,shadowSize);const d=level==='ultra'?55:level==='high'?65:75;
+        shadow.camera.left=-d;shadow.camera.right=d;shadow.camera.top=d;shadow.camera.bottom=-d;shadow.camera.updateProjectionMatrix();shadow.needsUpdate=true;}
+      this.renderer.shadowMap.needsUpdate=true;
+    }
+    this.updateTextureQuality();
     this.lastStreamingCheck=-Infinity;
   }
 
   private adaptGraphics(rawDt:number){
-    if(this.isSoftwareGl||this.safeGraphics||!this.mobileDevice||this.settings.graphics!=='auto'||this.gameState!=='playing'||document.hidden||rawDt>.5){this.qualityTime=0;this.qualityFrames=0;return;}
-    this.qualityTime+=rawDt;this.qualityFrames++;
+    if(this.isSoftwareGl||this.safeGraphics||this.settings.graphics!=='auto'||this.gameState!=='playing'||document.hidden||this.businessPanel||this.guide||this.inShop){this.qualityTime=0;this.qualityFrames=0;this.goodQualityWindows=0;return;}
+    this.qualityTime+=Math.min(rawDt,.5);this.qualityFrames++;
     if(this.qualityTime<6)return;
     const fps=this.qualityFrames/this.qualityTime;this.qualityTime=0;this.qualityFrames=0;
-    const cap=this.pixelCap();
-    const next=adaptRatio(this.renderer.getPixelRatio(),fps,cap);
-    if(Math.abs(next-this.autoPixelRatio)>.025){this.autoPixelRatio=next;this.renderer.setPixelRatio(next);}
+    const choice=nextAutoLevel(this.autoLevel,fps,this.goodQualityWindows,this.loadingChunkKeys.size>0,this.getConnection());
+    this.goodQualityWindows=choice.goodWindows;
+    if(choice.level!==this.autoLevel){this.autoLevel=choice.level;this.applyGraphicsPreset();}
   }
 
   public selectRoute(route: RouteDefinition, prevRecord?: RouteRecord): void {
@@ -1234,7 +1266,7 @@ export class LakelandEngine {
     this.onWindowBlur();this.setCallout('Entering Lakeside Picnic…');this.pushHudSnapshot();
     void createLakesidePicnicInterior(this.scene.environment,this.textures.contactShadowMap,controller.signal).then(room=>{
       if(controller.signal.aborted||this.disposed||this.contextLost||this.picnicLoading!==controller||this.gameState!=='playing'){room.dispose();return;}
-      this.shop=room;this.picnicRoom=room;this.shopKind='lakeside-picnic';this.inShop=true;
+      this.shop=room;this.picnicRoom=room;this.shopKind='lakeside-picnic';this.inShop=true;this.updateTextureQuality(room.scene);
       this.shopPosition.set(PICNIC_ENTRY[0],1.64,PICNIC_ENTRY[1]);
       this.exploreYaw=0;this.explorePitch=0;this.exploreSpeed=0;
       this.onWindowBlur();this.camera.position.copy(this.shopPosition);this.camera.lookAt(0,1.64,-1.62);
@@ -1630,6 +1662,7 @@ export class LakelandEngine {
     const radius=this.chunkRadius();
     const tasks: Array<Promise<void>> = [];
     const retention=this.mobileDevice?radius:radius+1;
+    const networkLimit=streamLimit(this.getConnection(),immediate,this.mobileDevice);
     // Evict before allocating a new region, not afterwards.
     for(const [key,built] of this.loadedChunks){const [bx,bz]=key.split('_').map(Number);if(Math.abs(bx-cx)>retention||Math.abs(bz-cz)>retention){this.scene.remove(built.group);built.dispose();this.loadedChunks.delete(key);}}
     this.region.evictDistantChunks(cx,cz,retention+1);
@@ -1638,14 +1671,14 @@ export class LakelandEngine {
     for(let dx=-radius;dx<=radius;dx++)for(let dz=-radius;dz<=radius;dz++)offsets.push([dx,dz]);
     offsets.sort((a,b)=>a[0]*a[0]+a[1]*a[1]-b[0]*b[0]-b[1]*b[1]);
     for(const [dx,dz] of offsets){
-        if(!immediate&&this.loadingChunkKeys.size>=2)break;
-        if(immediate&&this.mobileDevice&&tasks.length>=3)break;
+        if(!immediate&&this.loadingChunkKeys.size>=networkLimit)break;
+        if(immediate&&tasks.length>=networkLimit)break;
         const kx = cx + dx;
         const kz = cz + dz;
         const key = `${kx}_${kz}`;
         if(this.loadedChunks.has(key))continue;
         const existing=this.chunkTasks.get(key);if(existing){if(immediate)tasks.push(existing);continue;}
-        if(immediate&&this.mobileDevice&&tasks.length>=3)break;
+        if(immediate&&tasks.length>=networkLimit)break;
 
         this.loadingChunkKeys.add(key);
         const task = this.region
@@ -1659,8 +1692,9 @@ export class LakelandEngine {
               this.materials,
               this.buildingAssets,
               this.terrainSurface,
-              this.safeGraphics?2:this.mobileDevice?1:0,
+              qualityProfile(this.effectiveQuality()).detail,
             );
+            this.updateTextureQuality(built.group);
             this.loadedChunks.set(key, built);
             this.scene.add(built.group);
           })
@@ -1825,7 +1859,7 @@ export class LakelandEngine {
     this.renderer.render(this.inShop && this.shop ? this.shop.scene : this.scene, this.camera);
     if(now-this.lastRenderAudit>=1000){
       this.lastRenderAudit=now;const {render,memory}=this.renderer.info;
-      this.renderer.domElement.dataset.renderStats=JSON.stringify({calls:render.calls,triangles:render.triangles,textures:memory.textures,geometries:memory.geometries,chunks:this.loadedChunks.size,weather:this.settings.weather,sunOffset:this.sunOffset,sunVector:this.sunLight.position.clone().sub(this.sunLight.target.position).toArray(),tier:this.renderTier(),ratio:this.renderer.getPixelRatio()});
+      this.renderer.domElement.dataset.renderStats=JSON.stringify({calls:render.calls,triangles:render.triangles,textures:memory.textures,geometries:memory.geometries,chunks:this.loadedChunks.size,weather:this.settings.weather,sunOffset:this.sunOffset,sunVector:this.sunLight.position.clone().sub(this.sunLight.target.position).toArray(),tier:this.renderTier(),quality:this.effectiveQuality(),connection:this.getConnection(),ratio:this.renderer.getPixelRatio(),width:this.renderer.domElement.width,height:this.renderer.domElement.height,shadow:this.sunLight.castShadow?this.sunLight.shadow.mapSize.x:0});
     }
     if (view) {
       const { render, memory } = this.renderer.info;
@@ -2725,7 +2759,7 @@ export class LakelandEngine {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     const cap=this.pixelCap();
-    if(this.renderer.getPixelRatio()>cap)this.renderer.setPixelRatio(cap);
+    if(Math.abs(this.renderer.getPixelRatio()-cap)>.001)this.renderer.setPixelRatio(cap);
     this.autoPixelRatio=this.renderer.getPixelRatio();
     this.renderer.setSize(width,height,false);
   };

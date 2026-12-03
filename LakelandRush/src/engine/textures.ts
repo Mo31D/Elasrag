@@ -229,7 +229,7 @@ export async function loadBuildingSurfaces(maxAnisotropy: number) {
       texture.colorSpace = channel === 'color' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
       texture.repeat.setScalar(repeat);
-      texture.anisotropy = Math.min(maxAnisotropy, 4);
+      texture.anisotropy = maxAnisotropy;
       return texture;
     }));
     const [color, normal, rough] = results;
