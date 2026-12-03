@@ -4,6 +4,7 @@ import {createRunnerModel,animateRunnerRig} from './models';
 
 const ROOT=import.meta.env.BASE_URL+'assets/lakeside-picnic-v4/';
 import {picnicWalkable} from '../game/picnicLayout';
+import {createIceCream,reachHand} from './leisure';
 function disposeObjects(root:THREE.Object3D,borrowed:Set<THREE.Texture>){
   const gs=new Set<THREE.BufferGeometry>(),ms=new Set<THREE.Material>(),ts=new Set<THREE.Texture>();
   root.traverse(o=>{if(o instanceof THREE.Mesh){gs.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])ms.add(m);}});
@@ -34,6 +35,8 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
     vendor.backpack.visible=false;vendor.scarfTail.visible=false;vendor.flightSuit.visible=false;
     vendor.root.traverse(o=>{if(o instanceof THREE.Mesh)for(const m of Array.isArray(o.material)?o.material:[o.material])if(m instanceof THREE.MeshStandardMaterial){const c=m.color.getHex();if([0x34625d,0x293f41,0x528078].includes(c))m.color.setHex(0x303a36);}});
     vendor.bodyPivot.add(apron);scene.add(vendor.root);
+    const cone=createIceCream();scene.add(cone.root);
+    const conePos=new THREE.Vector3(),receive=new THREE.Vector3();
     const mat=(color:number)=>new THREE.MeshStandardMaterial({color,roughness:.82});
     const green=mat(0x264b39),plaster=mat(0xe2ddcf),paving=mat(0x9c9b90);
     const glass=new THREE.MeshStandardMaterial({color:0xb8d9dc,transparent:true,opacity:.12,roughness:.2,depthWrite:false});
@@ -57,12 +60,20 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
     scene.add(new THREE.HemisphereLight(0xfff4e5,0x726c62,2.1));
     const key=new THREE.DirectionalLight(0xfff1df,2.0);key.position.set(1,5,2);scene.add(key);
     const fill=new THREE.PointLight(0xffe6cc,18,11);fill.position.set(0,2.75,-4.8);scene.add(fill);
-    return {scene,available:picnicWalkable,dispose,update(dt:number,time:number,x:number,z:number){
+    return {scene,available:picnicWalkable,dispose,update(dt:number,time:number,x:number,z:number,serve=0,transfer=0){
       const dx=x-vendor.root.position.x,dz=z-vendor.root.position.z;
       const desired=Math.atan2(-dx,-dz),base=-Math.PI/2;
       const delta=Math.atan2(Math.sin(desired-base),Math.cos(desired-base));
       vendor.root.rotation.y=base+THREE.MathUtils.clamp(delta,-.65,.65)*Math.min(1,Math.max(0,1-Math.hypot(dx,dz)/8));
       animateRunnerRig(vendor,{stridePhase:0,speedMps:0,isAirborne:false,isSliding:false,isGrinding:false,steerTilt:0,squashY:1,time,dt,waterMode:'land'});
+      cone.root.visible=serve>.01&&transfer<.999;
+      if(serve>.01){
+        const hand=reachHand(vendor,1,conePos.set(.25,.10+serve*.28,-.12-serve*.27));
+        vendor.bodyPivot.localToWorld(hand);
+        receive.set(x-.18,1.29,z+.22);
+        cone.root.position.copy(hand).lerp(receive,transfer);
+        cone.root.position.y+=.24*Math.sin(Math.PI*transfer); // clear the J9 glazing
+      }
     }};
   }catch(error){dispose();throw error;}
 }

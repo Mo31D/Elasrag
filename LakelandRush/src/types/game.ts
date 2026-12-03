@@ -290,6 +290,9 @@ export interface HudSnapshot {
   canDriveBus?:boolean;
   boatKind?:'rowboat'|'motorboat';
   canEnterShop?: boolean;
+  nearPicnicDoor?: boolean;
+  picnicDoor?: {x:number;y:number};
+  picnicIndoor?: boolean;
 }
 
 export interface RunResult {

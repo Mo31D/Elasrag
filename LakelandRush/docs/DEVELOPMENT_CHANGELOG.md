@@ -1,5 +1,11 @@
 # Browser development changelog
 
+## Lakeside Picnic doorway and virtual service
+- Accessible icon-only entry and virtual-ice buttons are projected onto the actual shop door; E enters, and the cone starts a separate virtual purchase.
+- The purchase uses the same on-demand V4 room, J9 and apron-clad vendor as free exploration. A short customer-side camera sequence shows the handoff, then returns outdoors with the existing ice-cream and seating mechanics intact.
+- The obsolete shop-within-the-exterior is no longer rendered; the tinted door avoids showing a contradictory interior without loading the full room outside.
+
+
 ## V76 · 3 December 2026 · source commit `8ac1ec8`
 
 The 3D guide and Follow use a 3 px route with a 5 px casing and screen-sized endpoint symbols. The previous 3.2 m ribbon covered most of the road at close range. The walker has a shaped face, peaked cap, fitted shell and revised stride. New sheep, waterfowl and dog contours retain their articulated joints. The original geometry and colours are generated locally. [Matched browser captures and render counts](evidence/2026-12-03/V76/README.md).

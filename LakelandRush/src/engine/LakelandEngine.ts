@@ -10,8 +10,8 @@ import {ParasailVisual} from './parasailVisual';
 import {createRowBoats,animateBoat,seatAvatar,disposeBoats,type RowBoat} from './rowBoats';
 import {WaterRipples} from './waterRipples';
 import {WaterheadLife} from './waterheadLife';
-import {createIceCream,reachHand,type PicnicShop} from './leisure';
-import {nearestSeat,seatFront,purchasePose,consumeIce,ICE_SECONDS,seatingPose,SEAT_SECONDS,smooth,lickAmount,iceGripTarget,PURCHASE_APPROACH,advanceSeatClock,leisureMovement,purchaseExitDuration,type Seat} from '../game/leisure';
+import {createIceCream,reachHand} from './leisure';
+import {nearestSeat,seatFront,consumeIce,ICE_SECONDS,seatingPose,SEAT_SECONDS,lickAmount,iceGripTarget,advanceSeatClock,leisureMovement,type Seat} from '../game/leisure';
 import {cruiseDeck,CRUISE_CAPTAIN,CRUISE_PASSENGER} from '../game/waterheadLife';
 import {AnimalPlayer,sheepActor,type AnimalActor} from './animalPlayer';
 import {animalCameraFollow,ANIMAL_ORBIT_HOLD,ANIMALS,turnTowards} from '../game/animalMotion';
@@ -22,6 +22,7 @@ import {PedestrianWorld} from './pedestrians';
 import {highestSolid,blocksMove,cameraFraction,WALK_RADIUS,FLIGHT_RADIUS,CAMERA_RADIUS,ROOF_SKIN} from '../game/buildingCollision';
 import { createBlackSheepInterior } from './shopInterior';
 import {createLakesidePicnicInterior} from './picnicInterior';
+import {PICNIC_ENTRY, picnicServicePose} from '../game/picnicInteraction';
 import navigation from '../data/ambleside-navigation.json';
 import { createAtmosphere } from './atmosphere';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -276,7 +277,7 @@ export class LakelandEngine {
   private picnicRoom?: Awaited<ReturnType<typeof createLakesidePicnicInterior>>;
   private picnicLoading?: AbortController;
   private shopKind:'black-sheep'|'lakeside-picnic'|null=null;
-  private leaveShop(){this.picnicLoading?.abort();this.picnicLoading=undefined;this.shop?.dispose();this.shop=undefined;this.picnicRoom=undefined;this.shopKind=null;this.inShop=false;}
+  private leaveShop(){this.picnicLoading?.abort();this.picnicLoading=undefined;this.shop?.dispose();this.shop=undefined;this.picnicRoom=undefined;this.shopKind=null;this.inShop=false;this.picnicView=null;if(import.meta.env.VITE_ENABLE_CRUISE_TEST==='1'&&this.renderer)delete this.renderer.domElement.dataset.picnicService;}
 
   private playerX = 0;
   private playerY = 1;
@@ -307,8 +308,8 @@ export class LakelandEngine {
   private waterheadLife:WaterheadLife|null=null;
   private leisureSeat:Seat|null=null;
   private seatTransition:{time:number;standing:boolean;x:number;y:number;z:number;yaw:number}|null=null;
-  private purchase:{shop:PicnicShop;t:number;x:number;z:number;y:number;turn:number;exit?:{t:number;duration:number;x:number;y:number;z:number;yaw:number;door:number};door:number}|null=null;
-  private closingPicnic:{shop:PicnicShop;door:number;t:number}|null=null;
+  private purchase:{t:number}|null=null;
+  private picnicView:{yaw:number;pitch:number;first:boolean}|null=null;
   private iceRemaining=0;
   private iceContactError=Infinity;
   private iceLick=0;
@@ -932,7 +933,7 @@ export class LakelandEngine {
     if(held)this.animalLookHold=ANIMAL_ORBIT_HOLD;
   }
   public rotateExploreView(dx: number, dy: number): void {
-    if (this.activeRoute.mode !== 'freeroam' || this.gameState !== 'playing') return;
+    if (this.activeRoute.mode !== 'freeroam' || this.gameState !== 'playing' || this.purchase) return;
     if(this.animal)this.animalLookHold=ANIMAL_ORBIT_HOLD;
     const scale = .0038 * this.settings.sensitivity;
     this.exploreYaw = Math.atan2(Math.sin(this.exploreYaw-dx*scale),Math.cos(this.exploreYaw-dx*scale));
@@ -1224,41 +1225,69 @@ export class LakelandEngine {
       && Math.hypot(this.playerX - stop.spawn[0], this.playerZ - stop.spawn[1]) < 6;
   }
 
+  private enterPicnic(buying:boolean) {
+    const controller=new AbortController();
+    this.picnicLoading=controller;
+    this.picnicView={yaw:this.exploreYaw,pitch:this.explorePitch,first:this.exploreFirst};
+    if(buying)this.purchase={t:0};
+    this.onWindowBlur();this.setCallout('Entering Lakeside Picnic…');this.pushHudSnapshot();
+    void createLakesidePicnicInterior(this.scene.environment,this.textures.contactShadowMap,controller.signal).then(room=>{
+      if(controller.signal.aborted||this.disposed||this.contextLost||this.picnicLoading!==controller||this.gameState!=='playing'){room.dispose();return;}
+      this.shop=room;this.picnicRoom=room;this.shopKind='lakeside-picnic';this.inShop=true;
+      this.shopPosition.set(PICNIC_ENTRY[0],1.64,PICNIC_ENTRY[1]);
+      this.exploreYaw=0;this.explorePitch=0;this.exploreSpeed=0;
+      this.onWindowBlur();this.camera.position.copy(this.shopPosition);this.camera.lookAt(0,1.64,-1.62);
+      this.setCallout('Lakeside Picnic');
+    }).catch(error=>{
+      if(!controller.signal.aborted){console.warn('Lakeside Picnic interior',error);this.setCallout('Shop unavailable');}
+    }).finally(()=>{
+      if(this.picnicLoading!==controller)return;
+      this.picnicLoading=undefined;
+      if(!this.inShop){this.picnicView=null;this.purchase=null;}
+      this.pushHudSnapshot();
+    });
+  }
+  private exitPicnic(){
+    const view=this.picnicView;
+    this.leaveShop();this.onWindowBlur();
+    if(view){this.exploreYaw=view.yaw;this.explorePitch=view.pitch;this.exploreFirst=view.first;}
+    this.camera.fov=62;this.camera.updateProjectionMatrix();
+    this.updateChaseCamera(.25,0);
+  }
+  private picnicDoorMarker(){
+    if(!this.nearPicnicEntrance()||this.businessPanel||this.guide)return undefined;
+    const shop=this.loadedChunks.get('0_-1')?.picnic;
+    if(!shop||shop.frame.local(this.camera.position.x,this.camera.position.z).d>0)return undefined;
+    const p=shop.frame.at(shop.frame.width/2,-.12);
+    const pos=new THREE.Vector3(p.x,shop.base+1.94,p.z);
+    this.camera.updateMatrixWorld(true);
+    if(pos.clone().applyMatrix4(this.camera.matrixWorldInverse).z>=0)return undefined;
+    pos.project(this.camera);
+    if(pos.z<-1||pos.z>1||Math.abs(pos.x)>.82||Math.abs(pos.y)>.81)return undefined;
+    return {x:(pos.x+1)*50,y:(1-pos.y)*50};
+  }
   public toggleShop(): void {
     if(this.purchase||this.leisureSeat||this.animal)return;
-    if(this.picnicLoading){this.picnicLoading.abort();this.picnicLoading=undefined;return;}
+    if(this.picnicLoading){this.leaveShop();this.actionCallout='';this.calloutTimer=0;this.pushHudSnapshot();return;}
     if (this.gameState !== 'playing' || (!this.inShop && !this.nearShopDoor())) return;
-    if (this.inShop) {
-      const picnic=this.shopKind==='lakeside-picnic';
-      this.leaveShop();
-      this.playerHeading = picnic ? this.playerHeading : Math.PI / 2;
-      this.camera.fov = 62;
-      this.camera.updateProjectionMatrix();
-    } else if(this.nearPicnicEntrance()){
-      const controller=new AbortController();this.picnicLoading=controller;
-      this.onWindowBlur();this.setCallout('Entering Lakeside Picnic…');
-      void createLakesidePicnicInterior(this.scene.environment,this.textures.contactShadowMap,controller.signal).then(room=>{
-        if(controller.signal.aborted||this.disposed||this.contextLost||this.picnicLoading!==controller||this.gameState!=='playing'){room.dispose();return;}
-        this.shop=room;this.picnicRoom=room;this.shopKind='lakeside-picnic';this.inShop=true;
-        this.shopPosition.set(0,1.64,-.62);this.exploreYaw=0;this.explorePitch=0;this.exploreSpeed=0;
-        this.onWindowBlur();this.camera.position.copy(this.shopPosition);this.camera.lookAt(0,1.64,-1.62);
-        this.setCallout('Lakeside Picnic');this.pushHudSnapshot();
-      }).catch(error=>{if(!controller.signal.aborted){console.warn('Lakeside Picnic interior',error);this.setCallout('Shop unavailable');}}).finally(()=>{if(this.picnicLoading===controller)this.picnicLoading=undefined;});
-      return;
-    } else {
-      this.shop = createBlackSheepInterior(this.scene.environment);
-      this.shopKind='black-sheep';
-      this.inShop = true;
-      this.shopPosition.set(0, 1.64, 4.10);
-      this.playerHeading = 0;
+    if(this.shopKind==='lakeside-picnic'){
+      this.exitPicnic();this.pushHudSnapshot();return;
+    }
+    if(!this.inShop&&this.nearPicnicEntrance()){
+      this.enterPicnic(false);return;
+    }
+    if(this.inShop){
+      this.leaveShop();this.playerHeading=Math.PI/2;
+      this.camera.fov=62;this.camera.updateProjectionMatrix();
+    }else{
+      this.shop=createBlackSheepInterior(this.scene.environment);
+      this.shopKind='black-sheep';this.inShop=true;
+      this.shopPosition.set(0,1.64,4.10);this.playerHeading=0;
     }
     this.keysHeld.clear();
     this.exploreJumpPresses=0;this.exploreJumpCount=0;this.jumpBufferTimer=0;this.coyoteTimer=0;
-    this.touchAdvance=0;this.touchAccelerator=false;
-    this.virtualSteer = 0;
-    this.explorePitch = 0;
-    this.exploreYaw = this.playerHeading;
-    this.exploreSpeed = 0;
+    this.touchAdvance=0;this.touchAccelerator=false;this.virtualSteer=0;
+    this.explorePitch=0;this.exploreYaw=this.playerHeading;this.exploreSpeed=0;
     this.pushHudSnapshot();
   }
 
@@ -1867,7 +1896,7 @@ export class LakelandEngine {
   public leisureAction(action:'buy'|'sit'|'stand'|'cancel'){
    if(action==='cancel'){this.cancelPurchase();return;}
    if(action==='stand'){this.standFromSeat();return;}
-   if(action==='buy'){const shop=this.nearbyPicnic();if(!shop)return;this.closingPicnic=null;this.purchase={shop,t:0,x:this.playerX,y:this.playerY,z:this.playerZ,turn:0,door:0};this.exploreFirst=false;this.explorePitch=0;this.exploreYaw=shop.frame.yaw;}
+   if(action==='buy'){if(this.nearbyPicnic())this.enterPicnic(true);return;}
    else{const seat=this.nearbySeat();if(!seat)return;this.leisureSeat=seat;this.seatTransition={time:0,standing:false,x:this.playerX,y:this.playerY,z:this.playerZ,yaw:this.playerHeading};this.exploreFirst=false;this.explorePitch=0;this.exploreYaw=seat.yaw+Math.PI*.72;}
    this.onWindowBlur();this.playerVy=0;this.exploreSpeed=0;this.pushHudSnapshot();
   }
@@ -1881,9 +1910,30 @@ export class LakelandEngine {
    this.pushHudSnapshot();
   }
   private movementIntent(){const left=this.keysHeld.has('KeyA')||this.keysHeld.has('ArrowLeft'),right=this.keysHeld.has('KeyD')||this.keysHeld.has('ArrowRight');return leisureMovement(THREE.MathUtils.clamp(this.virtualSteer+Number(right)-Number(left),-1,1),this.exploreThrottle());}
-  private finishPurchase(){const p=this.purchase;if(!p)return;this.purchase=null;p.shop.setService(0,false);this.closingPicnic={shop:p.shop,door:p.door,t:0};this.isGrounded=true;this.playerVy=0;if(this.iceRemaining>0)this.setCallout('Ice cream');this.pushHudSnapshot();}
-  private cancelPurchase(){const p=this.purchase;if(!p||p.exit)return;const q=p.shop.frame.local(this.playerX,this.playerZ);p.shop.setService(0,false);if(q.d<-.65){this.finishPurchase();return;}p.exit={t:0,duration:purchaseExitDuration(q.d),x:this.playerX,y:this.playerY,z:this.playerZ,yaw:this.playerHeading,door:p.door};}
-  private resetLeisure(){this.closingPicnic?.shop.setDoor(0);this.closingPicnic=null;this.purchase?.shop.setDoor(0);this.purchase?.shop.setService(0,false);this.purchase=null;this.leisureSeat=null;this.seatTransition=null;this.iceRemaining=0;if(this.ice)this.ice.root.visible=false;this.restoreBackpack();}
+  private finishPurchase(){
+    if(!this.purchase)return;
+    const hadRoom=this.shopKind==='lakeside-picnic';
+    this.purchase=null;
+    if(hadRoom){this.exitPicnic();if(this.iceRemaining>0)this.setCallout('Ice cream');}
+    else{this.leaveShop();this.onWindowBlur();this.actionCallout='';this.calloutTimer=0;}
+    this.isGrounded=true;this.playerVy=0;this.pushHudSnapshot();
+  }
+  private cancelPurchase(){this.finishPurchase();}
+  private resetLeisure(){this.purchase=null;this.leisureSeat=null;this.seatTransition=null;this.iceRemaining=0;if(this.ice)this.ice.root.visible=false;this.restoreBackpack();}
+  private updatePicnicPurchase(dt:number) {
+    const p=this.purchase,room=this.picnicRoom;
+    if(!p||!room)return;
+    p.t+=dt;
+    const pose=picnicServicePose(p.t);
+    if(import.meta.env.VITE_ENABLE_CRUISE_TEST==='1')this.renderer.domElement.dataset.picnicService=p.t.toFixed(3);
+    if(pose.handoff&&this.iceRemaining<=0)this.iceRemaining=ICE_SECONDS;
+    this.shopPosition.set(pose.x,1.64,pose.z);
+    this.camera.position.copy(this.shopPosition);
+    this.camera.lookAt(pose.lookX,pose.lookY,pose.lookZ);
+    room.update(dt,this.elapsedTime,pose.x,pose.z,pose.serve,pose.transfer);
+    this.hudThrottleTimer+=dt;if(this.hudThrottleTimer>=.08){this.hudThrottleTimer=0;this.pushHudSnapshot();}
+    if(pose.done)this.finishPurchase();
+  }
   private icePose(allow=false,serving=false){
    const visible=this.iceRemaining>0&&(allow||this.leisureAvailable())&&!this.attendantSelected;
    if(!visible){if(this.ice)this.ice.root.visible=false;return;}
@@ -1938,47 +1988,18 @@ export class LakelandEngine {
    else if(tr&&!tr.standing&&pose.done)this.seatTransition=null;
   }
   private updateLeisure(dt:number){
-   if(this.purchase){
-    const p=this.purchase,shop=p.shop,oldX=this.playerX,oldZ=this.playerZ,oldYaw=this.playerHeading;
-    let serving=false,hasIce=false,done=false;
-    if(p.exit){
-      const ex=p.exit;ex.t+=dt;const turn=smooth(ex.t/.25),progress=smooth((ex.t-.18)/Math.max(.07,ex.duration-.18));
-      const at=shop.frame.at(shop.frame.width/2,-1.7),yaw=shop.frame.yaw+Math.PI;
-      this.playerX=THREE.MathUtils.lerp(ex.x,at.x,progress);this.playerZ=THREE.MathUtils.lerp(ex.z,at.z,progress);
-      this.playerY=THREE.MathUtils.lerp(ex.y,Math.max(.45,this.walkSurface(at.x,at.z))+.025,progress);
-      this.playerHeading=ex.yaw+Math.atan2(Math.sin(yaw-ex.yaw),Math.cos(yaw-ex.yaw))*turn;
-      p.door=THREE.MathUtils.lerp(ex.door,1,smooth(ex.t/.18));hasIce=this.iceRemaining>0;done=ex.t>=ex.duration;
-    }else{
-      p.t+=dt;const time=Math.max(0,p.t-PURCHASE_APPROACH),pose=purchasePose(time),at=shop.frame.at(shop.frame.width/2,pose.depth),approach=smooth(p.t/PURCHASE_APPROACH);
-      this.playerX=THREE.MathUtils.lerp(p.x,at.x,approach);this.playerZ=THREE.MathUtils.lerp(p.z,at.z,approach);this.playerY=THREE.MathUtils.lerp(p.y,shop.base+.10,approach);
-      this.playerHeading=shop.frame.yaw+Math.PI*pose.turn;
-      // Apply only the scripted turn delta; user camera drag remains active.
-      this.exploreYaw+=Math.PI*(pose.turn-p.turn);p.turn=pose.turn;
-      p.door=pose.door;shop.setService(pose.service,pose.hasIce);
-      if(pose.hasIce&&this.iceRemaining<=0)this.iceRemaining=ICE_SECONDS;
-      hasIce=pose.hasIce;serving=time<2.55;
-      done=pose.done;
-      if(!hasIce&&pose.service>.2){/* handoff pose applied after locomotion */}
-    }
-    shop.setDoor(p.door);
-    const speed=Math.min(3.1,Math.hypot(this.playerX-oldX,this.playerZ-oldZ)/Math.max(dt,.001));this.stridePhase+=dt*speed*4;
-    this.runner.root.position.set(this.playerX,this.playerY,this.playerZ);this.runner.root.rotation.set(0,this.playerHeading,0);animateRunnerRig(this.runner,{stridePhase:this.stridePhase,speedMps:speed,isAirborne:false,isSliding:false,isGrinding:false,steerTilt:0,squashY:1,time:this.elapsedTime,dt,waterMode:'land'});
-    if(hasIce)this.icePose(true,serving);
-    else if(!p.exit&&purchasePose(Math.max(0,p.t-PURCHASE_APPROACH)).service>.2)reachHand(this.runner,1,new THREE.Vector3(.20,.29,-.34));
-    if(p.exit)this.exploreYaw+=Math.atan2(Math.sin(this.playerHeading-oldYaw),Math.cos(this.playerHeading-oldYaw));
-    if(done){this.playerY=Math.max(.45,this.walkSurface(this.playerX,this.playerZ))+.025;this.finishPurchase();}
-   }else if(this.leisureSeat)this.applySeatPose(dt);
+   if(this.leisureSeat)this.applySeatPose(dt);
    this.exploreSpeed=0;this.runner.root.visible=true;
    if(import.meta.env.VITE_ENABLE_CRUISE_TEST==='1')this.renderer.domElement.dataset.leisure=JSON.stringify({seated:!!this.leisureSeat&&!this.seatTransition,bagOnGround:!!this.leisureSeat&&!this.seatTransition&&this.runner.backpack.parent===this.runner.root,ice:this.iceRemaining,doorActive:!!this.purchase,transition:!!this.seatTransition,moveIntent:this.movementIntent(),iceContactError:this.iceContactError,iceLick:this.iceLick});
    this.sound.setGameplayState(true,0,false);this.updateChaseCamera(dt,0);this.hudThrottleTimer+=dt;if(this.hudThrottleTimer>=.08){this.hudThrottleTimer=0;this.pushHudSnapshot();}
   }
   private updatePlaying(dt: number,interactionDt=dt): void {
     if(this.picnicLoading)return;
-    if(this.closingPicnic&&!this.purchase){const c=this.closingPicnic;if(this.loadedChunks.get('0_-1')?.picnic===c.shop){c.t+=interactionDt;c.shop.setDoor(c.door*(1-smooth(c.t/.25)));if(c.t>=.25)this.closingPicnic=null;}else this.closingPicnic=null;}
+    if(this.purchase){if(this.movementIntent())this.cancelPurchase();else this.updatePicnicPurchase(interactionDt);return;}
     if(this.iceRemaining>0&&!this.purchase)this.iceRemaining=consumeIce(this.iceRemaining,interactionDt);
     if(this.iceRemaining===0&&this.ice)this.ice.root.visible=false;
-    if(this.movementIntent()){if(this.purchase)this.cancelPurchase();if(this.leisureSeat)this.standFromSeat();}
-    if(this.purchase||this.leisureSeat){this.updateLeisure(interactionDt);return;}
+    if(this.movementIntent()&&this.leisureSeat)this.standFromSeat();
+    if(this.leisureSeat){this.updateLeisure(interactionDt);return;}
     if(this.ice)this.ice.root.visible=false;
     if(this.animal){this.updateAnimal(dt);return;}
     this.runner.root.visible = true;
@@ -2572,6 +2593,9 @@ export class LakelandEngine {
       cleanExploreMode: !this.exploreLabels,
       insideShop: this.inShop,
       canEnterShop: this.nearShopDoor(),
+      picnicDoor: this.picnicDoorMarker(),
+      picnicIndoor: this.shopKind==='lakeside-picnic',
+      nearPicnicDoor: this.nearPicnicEntrance(),
       canTalkAttendant:this.canTalkAttendant(),
       canStartParasail:this.canTalkAttendant()&&!this.attendantSelected,
       parasailing:this.parasail?{phase:phaseLabel[this.parasail.state.phase],altitude:Math.max(0,this.playerY),canReturn:['preparing','takeoff','airborne'].includes(this.parasail.state.phase)}:undefined,
@@ -2610,8 +2634,7 @@ export class LakelandEngine {
       if(this.leisureSeat){if(firstPress&&['KeyE','Space','KeyF'].includes(e.code))this.standFromSeat();return;}
       if(this.picnicLoading){if(firstPress&&['KeyE','Escape'].includes(e.code))this.toggleShop();return;}
       if(firstPress&&e.code==='KeyE'&&this.inShop){this.toggleShop();return;}
-      if(firstPress&&e.code==='KeyE'&&this.nearPicnicEntrance()&&!this.nearbyPicnic()){this.toggleShop();return;}
-      if(firstPress&&e.code==='KeyE'&&this.nearbyPicnic()){this.leisureAction('buy');return;}
+      if(firstPress&&e.code==='KeyE'&&this.nearPicnicEntrance()){this.toggleShop();return;}
       if(firstPress&&e.code==='KeyE'&&this.nearbySeat()){this.leisureAction('sit');return;}
       if(this.parasail){if(firstPress&&(e.code==='KeyT'||e.code==='KeyE'))this.returnParasailing();if(firstPress&&e.code==='KeyV')this.toggleExploreView();if(firstPress&&e.code==='KeyC')this.recenterExploreCamera();return;}
       if(this.cruiseRide){if(firstPress&&e.code==='KeyF')this.toggleFreeFlight();if(firstPress&&e.code==='KeyE')this.cruiseAction('leave');if(firstPress&&e.code==='KeyG')this.cruiseAction(this.cruiseRide.mode==='captain'?'passenger':'captain');if(firstPress&&e.code==='KeyV')this.toggleExploreView();return;}

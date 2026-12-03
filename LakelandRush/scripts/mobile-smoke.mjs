@@ -133,13 +133,32 @@ try{
    await page.screenshot({path:dir+'/picnic-business-profile.png'});
    await page.getByRole('button',{name:'Close place information'}).click();
    await page.getByRole('button',{name:'Clear waypoint'}).click();
-   const buy=page.getByRole('button',{name:'Buy ice cream',exact:true});
+   const marker=page.getByTestId('picnic-door-actions');
+   const enter=marker.getByRole('button',{name:'Enter shop',exact:true});
+   const buy=marker.getByRole('button',{name:'Buy ice cream',exact:true});
+   await enter.waitFor({timeout:60000});
+   assert.equal((await enter.innerText()).trim(),'','door interaction is icon-only');
+   assert.equal((await buy.innerText()).trim(),'','ice cream interaction is icon-only');
+   await page.keyboard.press('e');
+   const leave=page.getByRole('button',{name:'Leave shop',exact:true});
+   await leave.waitFor({timeout:60000});
+   assert.equal(await page.getByRole('button',{name:'Cancel purchase',exact:true}).count(),0,'E enters without starting a purchase');
+   await leave.click();
+
    await buy.click({timeout:60000});
    await page.getByRole('button',{name:'Cancel purchase',exact:true}).click();
    await buy.waitFor({timeout:15000});
    await buy.click();
    const purchaseStart=Date.now();
    await page.getByText('Buying ice cream…',{exact:true}).waitFor();
+   await page.waitForFunction(()=>{
+     const canvas=document.querySelector('[data-testid="world-renderer"]');
+     const served=Number(canvas?.getAttribute('data-picnic-service')??0);
+     const render=JSON.parse(canvas?.getAttribute('data-render-stats')??'{}');
+     return render.interior==='lakeside-picnic'&&served>=1.55&&served<2.65;
+   },{},{timeout:60000});
+   await page.screenshot({path:dir+'/picnic-j9-handoff.png'});
+
    await page.getByText('Buying ice cream…',{exact:true}).waitFor({state:'hidden',timeout:90000});
    await page.getByText(/^Ice cream · /).waitFor();
    console.log('PURCHASE_WALL_MS',Date.now()-purchaseStart);
