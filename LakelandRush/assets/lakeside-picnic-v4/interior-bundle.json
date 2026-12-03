@@ -1,0 +1,17 @@
+{
+  "schema": "lakeland.indoor-bundle/v1",
+  "buildingId": 256765270,
+  "placement": "PicnicShop group; same current door frame; local +Y up and -Z inward",
+  "load": "on-entry-only",
+  "unload": "on-exit-cancel-reset",
+  "fixtures": "Lakeside_Picnic_Fixtures.glb",
+  "ceiling": "Lakeside_Picnic_Interior_Ceiling_V.glb",
+  "positions": "Lakeside_Picnic_Slots.json",
+  "sampleStock": "Lakeside_Picnic_Sample_Stock.glb",
+  "vendorApron": "Lakeside_Picnic_Vendor_Apron.glb",
+  "outdoorView": "aperture-limited low-detail preview",
+  "geometryNotes": "Ceiling section is provisional game scale; not measured onsite.",
+  "revision": "v4-photo-referenced-j9",
+  "scope": "customer floor; stockroom excluded",
+  "freezerSpec": "J9_FREEZER.md"
+}
