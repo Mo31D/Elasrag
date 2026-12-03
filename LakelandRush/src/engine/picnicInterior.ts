@@ -5,6 +5,7 @@ import {createRunnerModel,animateRunnerRig} from './models';
 const ROOT=import.meta.env.BASE_URL+'assets/lakeside-picnic-v4/';
 import {picnicWalkable,PICNIC_PLACEMENTS,picnicPosition,PICNIC_VENDOR,PICNIC_FRONT_Z,PICNIC_DOOR_WIDTH,PICNIC_DOOR_HEIGHT,picnicFrontWall} from '../game/picnicLayout';
 import {layoutPicnicSampleStock} from './picnicStock';
+import {createPicnicEntranceDisplays,createPicnicDoorstep,createPicnicHeldGrip} from './picnicEntrance';
 import {createIceCream,reachHand} from './leisure';
 import {DEFAULT_ICE,type IceOrder} from '../data/picnicCatalogue';
 function disposeObjects(root:THREE.Object3D,borrowed:Set<THREE.Texture>){
@@ -24,8 +25,10 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
     if(signal.aborted){disposeObjects(asset.scene,borrowed);throw new DOMException('Aborted','AbortError');}
     return asset.scene;
   };
+  const heldScene=new THREE.Scene();heldScene.name='Picnic first-person item pass';
+  heldScene.environment=environment;heldScene.environmentIntensity=.50;
   let disposed=false;const iceCleanup:Array<()=>void>=[];
-  const dispose=()=>{if(disposed)return;disposed=true;for(const cleanup of iceCleanup)cleanup();disposeObjects(scene,borrowed);};
+  const dispose=()=>{if(disposed)return;disposed=true;for(const cleanup of iceCleanup)cleanup();disposeObjects(scene,borrowed);disposeObjects(heldScene,borrowed);};
   try{
     const names=['Lakeside_Picnic_Fixtures.glb','Lakeside_Picnic_Interior_Ceiling_V.glb','Lakeside_Picnic_Sample_Stock.glb','Lakeside_Picnic_Vendor_Apron.glb'];
     const results=await Promise.allSettled(names.map(load));
@@ -53,16 +56,19 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
         child.position.x+=plan.tx??0;child.position.z+=plan.tz??0;
       }
     }
-    scene.add(layoutPicnicSampleStock(anchors));
+    const front=createPicnicEntranceDisplays();
+    scene.add(front.group,layoutPicnicSampleStock([...anchors,...front.anchors]));
 
     const vendor=createRunnerModel(shadow);vendor.root.name='Lakeside Picnic seller';vendor.root.position.set(PICNIC_VENDOR.x,0,PICNIC_VENDOR.z);vendor.root.rotation.y=-Math.PI/2;
     vendor.backpack.visible=false;vendor.scarfTail.visible=false;vendor.flightSuit.visible=false;
     vendor.root.traverse(o=>{if(o instanceof THREE.Mesh)for(const m of Array.isArray(o.material)?o.material:[o.material])if(m instanceof THREE.MeshStandardMaterial){const c=m.color.getHex();if([0x34625d,0x293f41,0x528078].includes(c))m.color.setHex(0x303a36);}});
     vendor.bodyPivot.add(apron);scene.add(vendor.root);
-    const cone=createIceCream(),held=createIceCream();iceCleanup.push(()=>cone.dispose(),()=>held.dispose());scene.add(cone.root,held.root);
+    const cone=createIceCream(),held=createIceCream();iceCleanup.push(()=>cone.dispose(),()=>held.dispose());scene.add(cone.root);
+    const grip=createPicnicHeldGrip();grip.group.add(held.root);heldScene.add(grip.group,new THREE.HemisphereLight(0xfff2db,0x958072,2.0));
+    const gripKey=new THREE.DirectionalLight(0xffece0,1.50);gripKey.position.set(.4,3,2);heldScene.add(gripKey);
     const conePos=new THREE.Vector3(),receive=new THREE.Vector3();
     const mat=(color:number)=>new THREE.MeshStandardMaterial({color,roughness:.82});
-    const green=mat(0x264b39),plaster=mat(0xe2ddcf),paving=mat(0x9c9b90);
+    const green=mat(0x264b39),plaster=mat(0xe2ddcf);
     const glass=new THREE.MeshStandardMaterial({color:0xb8d9dc,transparent:true,opacity:.12,roughness:.2,depthWrite:false});
     const box=(x:number,y:number,z:number,w:number,h:number,d:number,m:THREE.Material)=>{const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);mesh.position.set(x,y,z);scene.add(mesh);};
     // Match the exterior opening: two solid piers and a continuous header.
@@ -81,14 +87,24 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
       box(side*.15,1.13,PICNIC_FRONT_Z-.048,.038,.20,.065,green);
     }
     box(0,.024,PICNIC_FRONT_Z,PICNIC_DOOR_WIDTH,.048,.16,green);
-    box(0,-.075,2,11,.12,4.2,paving);
-    // Low-detail outdoor light and paving only through the existing door/window apertures.
-    box(0,-.13,9,30,.12,12,mat(0x788c72));
-    box(0,-.18,23,60,.12,16,mat(0x779da9));
+    scene.add(createPicnicDoorstep());
     scene.add(new THREE.HemisphereLight(0xfff4e5,0x726c62,2.1));
     const key=new THREE.DirectionalLight(0xfff1df,2.0);key.position.set(1,5,2);scene.add(key);
     const fill=new THREE.DirectionalLight(0xffe6cc,.72);fill.position.set(-2.8,3,-2);scene.add(fill);
-    return {scene,available:picnicWalkable,dispose,setIceOrder(order:IceOrder){cone.setOrder(order,true);held.setOrder(order,true);},clearIceOrder(){cone.setOrder(DEFAULT_ICE);held.setOrder(DEFAULT_ICE);},get authoredFlavours(){return String(cone.root.userData.authoredFlavours??'');},holdIce(camera:THREE.Camera,fraction:number){held.root.visible=fraction>0;if(fraction<=0)return;camera.updateMatrixWorld(true);held.root.position.set(.24,-.29,-.65).applyMatrix4(camera.matrixWorld);held.root.quaternion.copy(camera.quaternion);held.setMelt(fraction);},update(dt:number,time:number,x:number,z:number,serve=0,transfer=0){
+    return {scene,available:picnicWalkable,dispose,setIceOrder(order:IceOrder){cone.setOrder(order,true);held.setOrder(order,true);},clearIceOrder(){cone.setOrder(DEFAULT_ICE);held.setOrder(DEFAULT_ICE);},get authoredFlavours(){return String(cone.root.userData.authoredFlavours??'');},
+    holdIce(camera:THREE.PerspectiveCamera,fraction:number){
+      grip.group.visible=fraction>0;held.root.visible=fraction>0;if(fraction<=0)return;
+      camera.updateMatrixWorld(true);
+      grip.group.position.set(Math.min(.34,.28*camera.aspect+.026),-.36,-.78).applyMatrix4(camera.matrixWorld);
+      grip.group.quaternion.copy(camera.quaternion);held.setMelt(fraction);
+    },
+    renderHeld(renderer:THREE.WebGLRenderer,camera:THREE.Camera){
+      if(!grip.group.visible)return;
+      const clear=renderer.autoClear,reset=renderer.info.autoReset;
+      renderer.autoClear=false;renderer.info.autoReset=false;
+      try{renderer.clearDepth();renderer.render(heldScene,camera);}finally{renderer.autoClear=clear;renderer.info.autoReset=reset;}
+    },
+    update(dt:number,time:number,x:number,z:number,serve=0,transfer=0){
       const dx=x-vendor.root.position.x,dz=z-vendor.root.position.z;
       const desired=Math.atan2(-dx,-dz),base=-Math.PI/2;
       const delta=Math.atan2(Math.sin(desired-base),Math.cos(desired-base));

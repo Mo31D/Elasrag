@@ -10,6 +10,14 @@ export const PICNIC_FRONT_WALL_WIDTH=8.38;
 export const PICNIC_FRONT_WALL_HEIGHT=3.62;
 export const PICNIC_DOOR_WIDTH=1.64;
 export const PICNIC_DOOR_HEIGHT=2.72;
+
+export const PICNIC_NEAR_CLIP=.07;
+export const PICNIC_WALK_FRONT_Z=-.55;
+export const PICNIC_ENTRANCE_DISPLAYS=[
+ {id:'front-wall-maps',left:-2.79,right:-1.05,front:-.51,height:1.34,label:'Maps & Lake District Gifts',section:'gifts',rows:[{kind:'souvenir_packaged',count:7},{kind:'books_maps',count:8},{kind:'postcards',count:8}]},
+ {id:'front-wall-gifts',left:1.06,right:3.43,front:-.51,height:1.69,label:'Toys, Gifts & Tea Towels',section:'toys',rows:[{kind:'games_and_textiles',count:10},{kind:'souvenir_packaged',count:11},{kind:'soft_toys',count:10},{kind:'postcards',count:11}]},
+] as const;
+
 export function picnicFrontWall(){
  const pierWidth=(PICNIC_FRONT_WALL_WIDTH-PICNIC_DOOR_WIDTH)/2;
  const headHeight=PICNIC_FRONT_WALL_HEIGHT-PICNIC_DOOR_HEIGHT;
@@ -83,7 +91,7 @@ export const PICNIC_BLOCKERS=Object.fromEntries(Object.entries(AUTHORING_FIXED).
  const [ax,cz]=picnicPosition(a,c,plan),[bx,dz]=picnicPosition(b,d,plan);
  return [key,[ax,bx,cz,dz] as const];
 }));
-const blockers=Object.values(PICNIC_BLOCKERS);
+const blockers:Footprint[]=[...Object.values(PICNIC_BLOCKERS),...PICNIC_ENTRANCE_DISPLAYS.map(d=>[d.left,d.right,d.front,-.18] as const)];
 export function picnicWalkable(x:number,z:number){
- return x>-3.94&&x<3.94&&z>PICNIC_REAR_Z+.19&&z<-.18&&blockers.every(([a,b,c,d])=>x<a-.19||x>b+.19||z<c-.19||z>d+.19);
+ return x>-3.94&&x<3.94&&z>PICNIC_REAR_Z+.19&&z<PICNIC_WALK_FRONT_Z&&blockers.every(([a,b,c,d])=>x<a-.19||x>b+.19||z<c-.19||z>d+.19);
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {picnicWalkable,PICNIC_DEPTH,PICNIC_FRONT_Z,PICNIC_REAR_Z,PICNIC_PLACEMENTS,PICNIC_BLOCKERS,PICNIC_FRONT_WALL_WIDTH,PICNIC_FRONT_WALL_HEIGHT,PICNIC_DOOR_WIDTH,PICNIC_DOOR_HEIGHT,picnicFrontWall} from './picnicLayout';
+import {picnicWalkable,PICNIC_DEPTH,PICNIC_FRONT_Z,PICNIC_REAR_Z,PICNIC_PLACEMENTS,PICNIC_BLOCKERS,PICNIC_FRONT_WALL_WIDTH,PICNIC_FRONT_WALL_HEIGHT,PICNIC_DOOR_WIDTH,PICNIC_DOOR_HEIGHT,PICNIC_ENTRANCE_DISPLAYS,PICNIC_WALK_FRONT_Z,PICNIC_NEAR_CLIP,picnicFrontWall} from './picnicLayout';
 import {picnicAssets} from '../../scripts/picnic-bundle.mjs';
 test('shallow customer room has clear aisles and keeps fixtures out of walking paths',()=>{
   for(const [x,z] of [[0,-.62],[0,-2.80],[-1.43,-2.15],[2,-2.5],[2.20,-3.0]])assert.equal(picnicWalkable(x,z),true,`customer path ${x},${z}`);
@@ -35,4 +35,11 @@ test('front room has an opaque wall except for the one central double-door openi
  close(head.y-head.height/2,PICNIC_DOOR_HEIGHT);
  close(head.y+head.height/2,PICNIC_FRONT_WALL_HEIGHT);
  close(head.width,PICNIC_FRONT_WALL_WIDTH);
+});
+
+test('front displays fill both sides without blocking the central customer entry',()=>{
+ assert.equal(PICNIC_ENTRANCE_DISPLAYS.length,2);
+ for(const d of PICNIC_ENTRANCE_DISPLAYS){assert.ok(d.right<-.82||d.left>.82);assert.ok(!picnicWalkable((d.left+d.right)/2,d.front+.01));}
+ for(const x of [-.54,0,.54])for(let z=-.61;z>-2.85;z-=.10)assert.ok(picnicWalkable(x,z));
+ assert.ok(PICNIC_FRONT_Z-PICNIC_WALK_FRONT_Z>.24&&PICNIC_NEAR_CLIP<.1);
 });

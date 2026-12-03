@@ -1,5 +1,11 @@
 # Browser development changelog
 
+## Lakeside Picnic doorway and front-wall merchandising
+- Keep the measured-depth room, green double door and existing counter/fridges. Fill both solid entrance-wall flanks with shallow stock displays, clear of the walking line.
+- Add a light doorway-only pavement and road proxy, and use a closer clipping plane only in the indoor scene so the frame stays visible when approached.
+- Show the held first-person cone with a visible grip and no clipping through nearby furniture. The purchase, flavours and vendor handoff are unchanged.
+
+
 ## Lakeside Picnic entrance correction
 - Replace the accidental full-width interior glazing with solid masonry on both sides of the existing central double door. Only its two door leaves are glazed. The exterior model, room depth, and shelf interaction are unchanged.
 

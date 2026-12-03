@@ -8,7 +8,7 @@ const SCALE:Readonly<Record<string,readonly [number,number,number]>>={
  hats:[.14,.068,.12],soft_toys:[.118,.135,.112],
  accessories:[.086,.082,.083],souvenir_packaged:[.11,.095,.09],
  games_and_textiles:[.13,.047,.122],mugs:[.080,.098,.083],
- keyrings:[.055,.070,.032],magnets:[.047,.047,.023],
+ keyrings:[.055,.070,.032],magnets:[.047,.047,.023],postcards:[.111,.148,.024],
 };
 const PALETTE=[0xb69b71,0x52687a,0x7a512f,0xb16654,0x788f77,0xbbb2a1,0xc9ae71,0x5e877d,0x853f47];
 const mintWrappers:Record<string,number>={
@@ -22,15 +22,16 @@ const mintWrappers:Record<string,number>={
 export function layoutPicnicSampleStock(anchors:readonly THREE.Object3D[]) {
  const group=new THREE.Group();
  group.name='Sample products at accessible shelf slots';
- const cases:THREE.Object3D[]=[], bottles:THREE.Object3D[]=[], soft:THREE.Object3D[]=[], hats:THREE.Object3D[]=[];
+ const cases:THREE.Object3D[]=[], bottles:THREE.Object3D[]=[], soft:THREE.Object3D[]=[], bear:THREE.Object3D[]=[], hats:THREE.Object3D[]=[];
  for(const a of anchors){
   const cat=String(a.userData.categoryHint??'');
+  const idx=[...a.name].reduce((v,k)=>(v*31+k.charCodeAt(0))>>>0,0);
   if(!SCALE[cat])continue;
   // In compacted linear modules use every other display point for the
   // placeholder layer, not for fixture geometry or future catalogue IDs.
   const col=Number(a.name.match(/-c(\d+)$/)?.[1]);
   if(['right-near-entrance','right-corner-white-slatwall','rear-left-accessories'].includes(a.userData.zone)&&Number.isFinite(col)&&col%2===0)continue;
-  (cat==='bottles'||cat==='mugs'?bottles:cat==='soft_toys'?soft:cat==='hats'?hats:cases).push(a);
+  (cat==='bottles'||cat==='mugs'?bottles:cat==='soft_toys'?(idx%3===0?bear:soft):cat==='hats'?hats:cases).push(a);
  }
  const mat=new THREE.MeshStandardMaterial({roughness:.78});
  const labelMat=new THREE.MeshStandardMaterial({roughness:.86});
@@ -63,7 +64,14 @@ export function layoutPicnicSampleStock(anchors:readonly THREE.Object3D[]) {
   new THREE.SphereGeometry(.27,7,5).scale(.96,.90,.88).translate(0,.19,.04),
   ...[-1,1].map(side=>new THREE.SphereGeometry(.20,6,4).scale(.38,1,.43).rotateZ(side*.23).translate(side*.14,.44,.01)),
  ];
- const toy=mergeGeometries(plush);for(const part of plush)part.dispose();
+ const teddyParts=[...plush.slice(0,2),
+  ...[-1,1].map(side=>new THREE.SphereGeometry(.13,7,5).scale(1,1,.62).translate(side*.17,.39,-.01)),
+  new THREE.SphereGeometry(.13,7,5).scale(1,.69,.77).translate(0,.165,.223)
+ ];
+ const teddy=mergeGeometries(teddyParts);
+ const toy=mergeGeometries(plush);
+ for(const part of new Set([...plush,...teddyParts]))part.dispose();
+ batch(bear,teddy,false);
  batch(soft,toy,false);
  const brims=[new THREE.CylinderGeometry(.46,.49,.14,10).translate(0,-.28,0),new THREE.CylinderGeometry(.29,.36,.47,10).translate(0,.02,0)];
  const hat=mergeGeometries(brims);for(const part of brims)part.dispose();
