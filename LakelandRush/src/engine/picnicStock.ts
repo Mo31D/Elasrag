@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {productForSlot} from '../data/picnicCatalogue';
 
 const SCALE:Readonly<Record<string,readonly [number,number,number]>>={
  bottles:[.067,.22,.071],chilled_food:[.104,.13,.088],
@@ -36,7 +37,7 @@ export function layoutPicnicSampleStock(anchors:readonly THREE.Object3D[]) {
  const dummy=new THREE.Object3D(), color=new THREE.Color(), offset=new THREE.Vector3();
  const batch=(set:THREE.Object3D[],geo:THREE.BufferGeometry,labels:boolean)=>{
   if(!set.length){geo.dispose();return;}
-  const mesh=new THREE.InstancedMesh(geo,mat,set.length);
+  const mesh=new THREE.InstancedMesh(geo,mat,set.length);mesh.userData.productIds=set.map(a=>productForSlot(String(a.userData.zone??''),String(a.userData.categoryHint??''),a.name)?.id??null);
   const label=labels?new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),labelMat,set.length):null;
   set.forEach((a,i)=>{
    const cat=String(a.userData.categoryHint);

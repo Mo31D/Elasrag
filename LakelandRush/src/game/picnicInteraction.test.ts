@@ -1,21 +1,4 @@
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
-import {PICNIC_ENTRY, PICNIC_HANDOFF, PICNIC_SERVICE_SECONDS, picnicServicePose} from './picnicInteraction';
-import {picnicWalkable} from './picnicLayout';
-
-test('the ice-cream camera goes to the new counter and returns via the customer aisle', ()=>{
-  for(let t=0;t<=PICNIC_SERVICE_SECONDS;t+=.01){
-    const pose=picnicServicePose(t);
-    assert.ok(picnicWalkable(pose.x,pose.z), 'blocked at '+t.toFixed(2));
-  }
-  const before=picnicServicePose(0), counter=picnicServicePose(PICNIC_HANDOFF), after=picnicServicePose(PICNIC_SERVICE_SECONDS);
-  assert.deepEqual([before.x,before.z],PICNIC_ENTRY);
-  assert.ok(counter.x< -1.5 && counter.lookX< -2.9);
-  assert.ok(Math.abs(after.x)<1e-8 && Math.abs(after.z-PICNIC_ENTRY[1])<1e-8 && after.done);
-});
-test('the cone is earned only at handoff and finishes its transfer before turning away', ()=>{
-  assert.equal(picnicServicePose(PICNIC_HANDOFF-.01).handoff,false);
-  assert.equal(picnicServicePose(PICNIC_HANDOFF).handoff,true);
-  assert.ok(picnicServicePose(2.35).transfer>0&&picnicServicePose(2.35).transfer<1);
-  assert.equal(picnicServicePose(2.65).transfer,1);
-});
+import {test} from 'node:test';import assert from 'node:assert/strict';import {PICNIC_ENTRY,PICNIC_HANDOFF,PICNIC_TRANSFER_START,PICNIC_SERVICE_SECONDS,picnicServicePose,picnicApproachPath} from './picnicInteraction';import {picnicWalkable} from './picnicLayout';
+test('service path stays in aisle and ends at counter',()=>{for(let t=0;t<=PICNIC_SERVICE_SECONDS;t+=.01){const p=picnicServicePose(t);assert.ok(picnicWalkable(p.x,p.z));}const before=picnicServicePose(0),after=picnicServicePose(PICNIC_SERVICE_SECONDS);assert.deepEqual([before.x,before.z],PICNIC_ENTRY);assert.ok(after.x< -1.5&&after.done);});
+test('only completed transfer earns ice cream',()=>{assert.equal(picnicServicePose(PICNIC_TRANSFER_START).handoff,false);assert.equal(picnicServicePose(PICNIC_HANDOFF-.01).handoff,false);assert.equal(picnicServicePose(PICNIC_HANDOFF+.001).handoff,true);assert.equal(picnicServicePose(PICNIC_HANDOFF+.001).transfer,1);});
+test('inside approach rejects blocked start and stays walkable',()=>{assert.equal(picnicApproachPath(-2.35,-2.1),null);const path=picnicApproachPath(-1.1,-2);assert.ok(path?.length);let a={x:-1.1,z:-2};for(const b of path!){for(let f=0;f<=1;f+=.02)assert.ok(picnicWalkable(a.x+(b.x-a.x)*f,a.z+(b.z-a.z)*f));a=b;}});

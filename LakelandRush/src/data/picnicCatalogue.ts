@@ -1218,8 +1218,13 @@ export const FLAVOURS=[
 ] as const;
 export type FlavourId=typeof FLAVOURS[number]['id'];
 export type IceOrder={flavours:FlavourId[];vessel:'cone'|'tub'};
+// Nine virtual display flavours match the existing exterior board, not a live stock feed.
+export const DISPLAY_FLAVOURS:readonly FlavourId[]=['jersey','thunder','raspberry','sticky','mint','choc','blackcurrant','biscoff','cookies'];
 export const DEFAULT_ICE:IceOrder={flavours:['jersey'],vessel:'cone'};
 export const ICE_PRICES=[350,650,800] as const;
 export function icePrice(count:number){return ICE_PRICES[Math.max(0,Math.min(2,count-1))];}
-export function validIceOrder(order:IceOrder){return !!order&&['cone','tub'].includes(order.vessel)&&Array.isArray(order.flavours)&&order.flavours.length>=1&&order.flavours.length<=3&&order.flavours.every(id=>FLAVOURS.some(f=>f.id===id));}
+export function validIceOrder(order:IceOrder){return !!order&&['cone','tub'].includes(order.vessel)&&Array.isArray(order.flavours)&&order.flavours.length>=1&&order.flavours.length<=3&&Array.from(order.flavours).every(id=>DISPLAY_FLAVOURS.includes(id));}
 export function flavour(id:FlavourId){return FLAVOURS.find(f=>f.id===id)??FLAVOURS.find(f=>f.id==='jersey')!;}
+
+export function shelfSectionForSlot(zone:string,category:string,slot:string){if(/^slot__rear-treats-and-guides-r3-c0[456]$/.test(slot))return 'mint';if(zone.startsWith('fridge')||category==='bottles'||category==='chilled_food')return 'drinks';if(zone.startsWith('rear-treats')||category==='local_packaged')return 'treats';if(category==='soft_toys')return 'toys';if(zone.includes('coffee'))return 'coffee';return 'gifts';}
+export function productForSlot(zone:string,category:string,slot:string){const section=SHELF_SECTIONS.find(s=>s.id===shelfSectionForSlot(zone,category,slot));if(!section?.products.length)return undefined;const mint=slot.match(/r3-c0([456])$/);const hash=[...slot].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,0);return section.products[section.id==='mint'&&mint?Number(mint[1])-4:hash%section.products.length];}

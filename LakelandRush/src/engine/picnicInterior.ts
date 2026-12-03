@@ -59,7 +59,7 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
     vendor.backpack.visible=false;vendor.scarfTail.visible=false;vendor.flightSuit.visible=false;
     vendor.root.traverse(o=>{if(o instanceof THREE.Mesh)for(const m of Array.isArray(o.material)?o.material:[o.material])if(m instanceof THREE.MeshStandardMaterial){const c=m.color.getHex();if([0x34625d,0x293f41,0x528078].includes(c))m.color.setHex(0x303a36);}});
     vendor.bodyPivot.add(apron);scene.add(vendor.root);
-    const cone=createIceCream();scene.add(cone.root);
+    const cone=createIceCream(),held=createIceCream();scene.add(cone.root,held.root);
     const conePos=new THREE.Vector3(),receive=new THREE.Vector3();
     const mat=(color:number)=>new THREE.MeshStandardMaterial({color,roughness:.82});
     const green=mat(0x264b39),plaster=mat(0xe2ddcf),paving=mat(0x9c9b90);
@@ -88,7 +88,7 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
     scene.add(new THREE.HemisphereLight(0xfff4e5,0x726c62,2.1));
     const key=new THREE.DirectionalLight(0xfff1df,2.0);key.position.set(1,5,2);scene.add(key);
     const fill=new THREE.DirectionalLight(0xffe6cc,.72);fill.position.set(-2.8,3,-2);scene.add(fill);
-    return {scene,available:picnicWalkable,dispose,setIceOrder(order:IceOrder){cone.setOrder(order);},update(dt:number,time:number,x:number,z:number,serve=0,transfer=0){
+    return {scene,available:picnicWalkable,dispose,setIceOrder(order:IceOrder){cone.setOrder(order);held.setOrder(order);},holdIce(camera:THREE.Camera,fraction:number){held.root.visible=fraction>0;if(fraction<=0)return;camera.updateMatrixWorld(true);held.root.position.set(.24,-.29,-.65).applyMatrix4(camera.matrixWorld);held.root.quaternion.copy(camera.quaternion);held.setMelt(fraction);},update(dt:number,time:number,x:number,z:number,serve=0,transfer=0){
       const dx=x-vendor.root.position.x,dz=z-vendor.root.position.z;
       const desired=Math.atan2(-dx,-dz),base=-Math.PI/2;
       const delta=Math.atan2(Math.sin(desired-base),Math.cos(desired-base));

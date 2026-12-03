@@ -14,7 +14,7 @@ try{
  const recovery=await browser.newPage({viewport:{width:390,height:650},isMobile:true,hasTouch:true});
  try {
    await recovery.route('**/assets/index-*.js', route=>route.abort(), {times:1});
-   await recovery.goto(entryURL, {waitUntil:'domcontentloaded'});
+   await recovery.goto(entryURL, {waitUntil:'domcontentloaded',timeout:90000});
    const retry=recovery.getByRole('button',{name:'Try again'});
    await retry.waitFor();
    await recovery.addInitScript(()=>Object.defineProperty(window,'localStorage',{
@@ -153,12 +153,18 @@ try{
    // The browse experience must work even if the shop's image CDN is unavailable.
    await page.route('https://www.lakesidepicnic.co.uk/**/*.webp',r=>r.abort());
    await shelfMarker.tap();
-   const shelf=page.getByRole('dialog',{name:'Romney’s Kendal Mint Cake'});
+   const shelf=page.getByTestId('picnic-shelf-dialog');
+   await shelf.waitFor();
+   await shelf.getByRole('button',{name:'Romney’s Kendal Mint Cake',exact:true}).click();
    await shelf.getByRole('button',{name:/Brown Kendal Mint Cake/}).click();
    const shopLink=shelf.getByRole('link',{name:/View on shop site/});
    assert.equal(await shopLink.getAttribute('href'),'https://www.lakesidepicnic.co.uk/products/brown-kendal-mint-cake-85g/index.html');
    await shelf.getByTestId('picnic-pack-fallback').first().waitFor();
    await shelf.getByRole('button',{name:'Add to virtual basket'}).click();
+   await shelf.getByText('1 virtual item',{exact:true}).waitFor();
+   await shelf.getByRole('button',{name:'Add to virtual basket'}).click();
+   await shelf.getByText('2 virtual items',{exact:true}).waitFor();
+   await shelf.getByRole('button',{name:'Remove one from virtual basket'}).click();
    await shelf.getByText('1 virtual item',{exact:true}).waitFor();
    await page.screenshot({path:dir+'/picnic-product-shelf.png'});
    await page.keyboard.press('Escape');await shelf.waitFor({state:'hidden'});
@@ -187,6 +193,8 @@ try{
    await page.screenshot({path:dir+'/picnic-j9-handoff.png'});
 
    await page.getByText('Buying ice cream…',{exact:true}).waitFor({state:'hidden',timeout:90000});
+   await leave.waitFor();
+   await leave.click();
    await page.getByText(/^Ice cream · /).waitFor();
    console.log('PURCHASE_WALL_MS',Date.now()-purchaseStart);
    await page.getByRole('button',{name:'Walk',exact:true}).click();

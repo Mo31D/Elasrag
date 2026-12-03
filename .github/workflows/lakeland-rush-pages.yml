@@ -51,7 +51,11 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/lakeland-playwright" --no-save playwright@1.56.1
           "$RUNNER_TEMP/lakeland-playwright/node_modules/.bin/playwright" install --with-deps chromium
           npm run preview -- --base=/LakelandRush/ --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/lakeland-vite.log" 2>&1 &
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/LakelandRush/ >/dev/null && break; sleep 1; done
+          for i in $(seq 1 60); do curl -fsS --max-time 3 http://127.0.0.1:4173/LakelandRush/ > "$RUNNER_TEMP/lakeland-preview.html" && break; sleep 1; done
+          entry=$(grep -oE 'src="/LakelandRush/assets/[^\"]+\.js"' "$RUNNER_TEMP/lakeland-preview.html" | head -n 1 | cut -d'"' -f2)
+          test -n "$entry"
+          mime=$(curl -fsS --max-time 15 -o /dev/null -w '%{content_type}' "http://127.0.0.1:4173$entry")
+          case "$mime" in *javascript*) echo "Preview entry MIME: $mime";; *) cat "$RUNNER_TEMP/lakeland-vite.log"; exit 1;; esac
           CRUISE_SMOKE=1 PLAYWRIGHT_MODULE="$RUNNER_TEMP/lakeland-playwright/node_modules/playwright" node scripts/mobile-smoke.mjs
       - uses: actions/upload-artifact@v4
         if: always()

@@ -267,7 +267,7 @@ export default function App() {
   },[]);
   const openPicnicShelf=()=>{if(!hud.picnicShelf)return;engineRef.current?.setBusinessPanel(true);setShowPicnicShelf(hud.picnicShelf.section??'mint');};
   const openIceMenu=()=>{engineRef.current?.setBusinessPanel(true);setShowPicnicShelf('ice');};
-  const confirmIce=(order:IceOrder)=>{engineRef.current?.setBusinessPanel(false);setShowPicnicShelf(null);engineRef.current?.orderIceCream(order);};
+  const confirmIce=(order:IceOrder)=>{const engine=engineRef.current;if(!engine)return;engine.setBusinessPanel(false);if(engine.orderIceCream(order))setShowPicnicShelf(null);else engine.setBusinessPanel(true);};
   const closeBusiness=useCallback(()=>{engineRef.current?.setBusinessPanel(false);setBusiness(null);},[]);
   const openBusiness=(id:string)=>{const profile=BUSINESS_PROFILES[id];if(!profile)return;engineRef.current?.setBusinessPanel(true);setBusiness(profile);};
   const businessDirections=()=>{if(!business)return;const engine=engineRef.current;if(!engine)return;const from={id:'player',name:'Current location',x:hud.playerX,z:hud.playerZ};if(!showGuide&&!engine.openGuide())return;setGuideInitial({from,to:business.target,mode:'walk'});setGuideKey(k=>k+1);setShowGuide(true);closeBusiness();};
