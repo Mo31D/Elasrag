@@ -4,10 +4,12 @@ import fs from 'fs';
 import path from 'node:path';
 import {defineConfig} from 'vite';
 import {generateSprintNetwork} from './scripts/sprint-network.mjs';
+import {picnicBundlePlugin} from './scripts/picnic-bundle.mjs';
 
 export default defineConfig(() => {
   return {
     plugins: [
+      ...picnicBundlePlugin(),
       {name:'mapped-sprint-network',resolveId(id){if(id==='virtual:sprint-network')return '\0'+id;},load(id){if(id==='\0virtual:sprint-network')return 'export default '+JSON.stringify(generateSprintNetwork());}},
       {
         name: 'lakeland-source-html',

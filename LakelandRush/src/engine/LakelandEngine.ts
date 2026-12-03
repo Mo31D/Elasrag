@@ -21,6 +21,7 @@ import {raceWidth,raceTrafficPose} from '../game/raceGeometry';
 import {PedestrianWorld} from './pedestrians';
 import {highestSolid,blocksMove,cameraFraction,WALK_RADIUS,FLIGHT_RADIUS,CAMERA_RADIUS,ROOF_SKIN} from '../game/buildingCollision';
 import { createBlackSheepInterior } from './shopInterior';
+import {createLakesidePicnicInterior} from './picnicInterior';
 import navigation from '../data/ambleside-navigation.json';
 import { createAtmosphere } from './atmosphere';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -272,6 +273,10 @@ export class LakelandEngine {
   private shop?: ReturnType<typeof createBlackSheepInterior>;
   private shopPosition = new THREE.Vector3(0, 1.64, 4.10);
   private inShop = false;
+  private picnicRoom?: Awaited<ReturnType<typeof createLakesidePicnicInterior>>;
+  private picnicLoading?: AbortController;
+  private shopKind:'black-sheep'|'lakeside-picnic'|null=null;
+  private leaveShop(){this.picnicLoading?.abort();this.picnicLoading=undefined;this.shop?.dispose();this.shop=undefined;this.picnicRoom=undefined;this.shopKind=null;this.inShop=false;}
 
   private playerX = 0;
   private playerY = 1;
@@ -840,7 +845,7 @@ export class LakelandEngine {
   public setGameState(next: GameState): void {
     this.gameState = next;
     if(next==='title')this.businessPanel=false;
-    if (next === 'title') {this.resetLeisure();this.endParasailing(false);this.exitAnimal(false);this.animalTarget=null;this.inShop = false;this.releaseBoat();this.cruiseRide=null;this.busService?.reset();}
+    if (next === 'title') {this.resetLeisure();this.endParasailing(false);this.exitAnimal(false);this.animalTarget=null;this.leaveShop();this.releaseBoat();this.cruiseRide=null;this.busService?.reset();}
     if (next !== 'playing') {
       this.keysHeld.clear();
       this.virtualSteer = 0;
@@ -1206,7 +1211,14 @@ export class LakelandEngine {
     this.runner.root.visible=bus.mode==='passenger';this.sound.setGameplayState(true,0,false);this.updateChaseCamera(dt,this.exploreSpeed);void this.updateChunkStreaming(p.x,p.z,false);
     this.hudThrottleTimer+=dt;if(this.hudThrottleTimer>=.08){this.hudThrottleTimer=0;this.pushHudSnapshot();}
   }
+  private nearPicnicEntrance(){
+    if(!this.leisureAvailable()||this.purchase||this.leisureSeat||this.picnicLoading)return false;
+    const shop=this.loadedChunks.get('0_-1')?.picnic;if(!shop)return false;
+    const q=shop.frame.local(this.playerX,this.playerZ);
+    return Math.abs(q.u-shop.frame.width/2)<1.35&&q.d> -3.9&&q.d<.25&&Math.abs(this.playerY-shop.base)<1;
+  }
   private nearShopDoor(): boolean {
+    if(this.nearPicnicEntrance())return true;
     const stop = navigation.stops.find(place => place.id === 'black-sheep')!;
     return !this.cruiseRide && !this.parasail && this.activeRoute.mode === 'freeroam' && !this.flying && !this.busService?.mode && this.waterMode==='land'
       && Math.hypot(this.playerX - stop.spawn[0], this.playerZ - stop.spawn[1]) < 6;
@@ -1214,14 +1226,28 @@ export class LakelandEngine {
 
   public toggleShop(): void {
     if(this.purchase||this.leisureSeat||this.animal)return;
+    if(this.picnicLoading){this.picnicLoading.abort();this.picnicLoading=undefined;return;}
     if (this.gameState !== 'playing' || (!this.inShop && !this.nearShopDoor())) return;
     if (this.inShop) {
-      this.inShop = false;
-      this.playerHeading = Math.PI / 2;
+      const picnic=this.shopKind==='lakeside-picnic';
+      this.leaveShop();
+      this.playerHeading = picnic ? this.playerHeading : Math.PI / 2;
       this.camera.fov = 62;
       this.camera.updateProjectionMatrix();
+    } else if(this.nearPicnicEntrance()){
+      const controller=new AbortController();this.picnicLoading=controller;
+      this.onWindowBlur();this.setCallout('Entering Lakeside Picnic…');
+      void createLakesidePicnicInterior(this.scene.environment,this.textures.contactShadowMap,controller.signal).then(room=>{
+        if(controller.signal.aborted||this.disposed||this.contextLost||this.picnicLoading!==controller||this.gameState!=='playing'){room.dispose();return;}
+        this.shop=room;this.picnicRoom=room;this.shopKind='lakeside-picnic';this.inShop=true;
+        this.shopPosition.set(0,1.64,-.62);this.exploreYaw=0;this.explorePitch=0;this.exploreSpeed=0;
+        this.onWindowBlur();this.camera.position.copy(this.shopPosition);this.camera.lookAt(0,1.64,-1.62);
+        this.setCallout('Lakeside Picnic');this.pushHudSnapshot();
+      }).catch(error=>{if(!controller.signal.aborted){console.warn('Lakeside Picnic interior',error);this.setCallout('Shop unavailable');}}).finally(()=>{if(this.picnicLoading===controller)this.picnicLoading=undefined;});
+      return;
     } else {
-      this.shop ??= createBlackSheepInterior(this.scene.environment);
+      this.shop = createBlackSheepInterior(this.scene.environment);
+      this.shopKind='black-sheep';
       this.inShop = true;
       this.shopPosition.set(0, 1.64, 4.10);
       this.playerHeading = 0;
@@ -1249,6 +1275,7 @@ export class LakelandEngine {
     const next=slideMove(oldX,oldZ,move.x*1.55*dt,move.z*1.55*dt,(x,z)=>!this.shop!.available(x,z));
     this.shopPosition.x=next.x;this.shopPosition.z=next.z;
     this.exploreSpeed=Math.hypot(next.x-oldX,next.z-oldZ)/Math.max(dt,.001);
+    this.picnicRoom?.update(dt,this.elapsedTime,this.shopPosition.x,this.shopPosition.z);
     this.camera.position.copy(this.shopPosition);
     this.camera.lookAt(this.shopPosition.x-Math.sin(this.exploreYaw),this.shopPosition.y+Math.tan(this.explorePitch),this.shopPosition.z-Math.cos(this.exploreYaw));
     this.sound.setGameplayState(true,this.exploreSpeed,false);
@@ -1259,7 +1286,7 @@ export class LakelandEngine {
   private prepareRoute(route: RouteDefinition, prevRecord?: RouteRecord): void {
     this.endParasailing(false);this.exitAnimal(false);this.animalTarget=null;
     this.prevRecord = prevRecord;
-    this.releaseBoat();this.cruiseRide=null;this.busService?.reset();this.inShop = false;
+    this.releaseBoat();this.cruiseRide=null;this.busService?.reset();this.leaveShop();
     this.exploreYaw = 0;
     this.explorePitch = 0;
     this.exploreSpeed = 0;
@@ -1669,7 +1696,7 @@ export class LakelandEngine {
     if(this.guideReturning){this.scheduleNextFrame();return;}
     this.elapsedTime += dt;
     this.materials.waterUniforms.uTime.value = this.elapsedTime;
-    if(this.cruiseRide?.mode!=='captain')this.waterheadLife?.advanceCruiser(dt,this.playerX,this.playerZ,undefined,this.cruiseClear);
+    if(!this.inShop&&this.cruiseRide?.mode!=='captain')this.waterheadLife?.advanceCruiser(dt,this.playerX,this.playerZ,undefined,this.cruiseClear);
 
     if (this.gameState === 'title') {
       this.updateTitleFlyover(dt);
@@ -1689,6 +1716,11 @@ export class LakelandEngine {
       this.updatePhotoCamera(dt);
     }
 
+    if(this.inShop&&this.shop){
+      if(!this.renderer.getContext().isContextLost())this.renderer.render(this.shop.scene,this.camera);
+      if(now-this.lastRenderAudit>=1000){this.lastRenderAudit=now;const {render,memory}=this.renderer.info;this.renderer.domElement.dataset.renderStats=JSON.stringify({calls:render.calls,triangles:render.triangles,textures:memory.textures,geometries:memory.geometries,chunks:this.loadedChunks.size,interior:this.shopKind});}
+      this.scheduleNextFrame();return;
+    }
     for(const b of this.rowBoats)if(b!==this.occupiedBoat&&b!==this.parasail?.boat)animateBoat(b,this.elapsedTime,dt,false);
     this.updateAmbientActors(dt);
     const animalThreats=[...(this.pedestrians?.threats()??[]),...(!this.animal&&!this.flying&&!this.busService?.mode&&this.playerY<4?[{x:this.playerX,z:this.playerZ,radius:3.5}]:[])];
@@ -1829,7 +1861,7 @@ export class LakelandEngine {
     void dt;
   }
 
-  private leisureAvailable(){return this.gameState==='playing'&&this.activeRoute.mode==='freeroam'&&!this.attendantSelected&&!this.animal&&!this.parasail&&!this.cruiseRide&&!this.busService?.mode&&!this.occupiedBoat&&!this.inShop&&!this.flying&&this.waterMode==='land'&&this.isGrounded;}
+  private leisureAvailable(){return !this.picnicLoading&&this.gameState==='playing'&&this.activeRoute.mode==='freeroam'&&!this.attendantSelected&&!this.animal&&!this.parasail&&!this.cruiseRide&&!this.busService?.mode&&!this.occupiedBoat&&!this.inShop&&!this.flying&&this.waterMode==='land'&&this.isGrounded;}
   private nearbyPicnic(){if(!this.leisureAvailable()||this.purchase||this.leisureSeat||this.iceRemaining>0)return null;const shop=this.loadedChunks.get('0_-1')?.picnic;if(!shop)return null;const p=shop.frame.local(this.playerX,this.playerZ);return Math.abs(p.u-shop.frame.width/2)<1.25&&p.d<-.35&&p.d>-3.9&&Math.abs(this.playerY-shop.base)<1?shop:null;}
   private nearbySeat(){if(!this.leisureAvailable()||this.purchase||this.leisureSeat)return undefined;return nearestSeat([...this.loadedChunks.values()].flatMap(c=>c.seats),this.playerX,this.playerZ,this.playerY);}
   public leisureAction(action:'buy'|'sit'|'stand'|'cancel'){
@@ -1941,6 +1973,7 @@ export class LakelandEngine {
    this.sound.setGameplayState(true,0,false);this.updateChaseCamera(dt,0);this.hudThrottleTimer+=dt;if(this.hudThrottleTimer>=.08){this.hudThrottleTimer=0;this.pushHudSnapshot();}
   }
   private updatePlaying(dt: number,interactionDt=dt): void {
+    if(this.picnicLoading)return;
     if(this.closingPicnic&&!this.purchase){const c=this.closingPicnic;if(this.loadedChunks.get('0_-1')?.picnic===c.shop){c.t+=interactionDt;c.shop.setDoor(c.door*(1-smooth(c.t/.25)));if(c.t>=.25)this.closingPicnic=null;}else this.closingPicnic=null;}
     if(this.iceRemaining>0&&!this.purchase)this.iceRemaining=consumeIce(this.iceRemaining,interactionDt);
     if(this.iceRemaining===0&&this.ice)this.ice.root.visible=false;
@@ -2552,7 +2585,7 @@ export class LakelandEngine {
       tokensCollected: this.scoring.tokensCollected,
       totalTokens: this.tokens.length,
       actionCallout: this.actionCallout,
-      nearSettlement: this.region.getNearestSettlement(this.playerX, this.playerZ),
+      nearSettlement: this.shopKind==='lakeside-picnic'?'Lakeside Picnic':this.shopKind==='black-sheep'?'The Black Sheep Shop':this.region.getNearestSettlement(this.playerX, this.playerZ),
       playerX: this.playerX,
       playerZ: this.playerZ,
       playerHeading: this.playerHeading,
@@ -2575,6 +2608,9 @@ export class LakelandEngine {
     if (this.activeRoute.mode === 'freeroam') {
       if(this.purchase){if(firstPress&&['KeyE','Escape'].includes(e.code))this.cancelPurchase();return;}
       if(this.leisureSeat){if(firstPress&&['KeyE','Space','KeyF'].includes(e.code))this.standFromSeat();return;}
+      if(this.picnicLoading){if(firstPress&&['KeyE','Escape'].includes(e.code))this.toggleShop();return;}
+      if(firstPress&&e.code==='KeyE'&&this.inShop){this.toggleShop();return;}
+      if(firstPress&&e.code==='KeyE'&&this.nearPicnicEntrance()&&!this.nearbyPicnic()){this.toggleShop();return;}
       if(firstPress&&e.code==='KeyE'&&this.nearbyPicnic()){this.leisureAction('buy');return;}
       if(firstPress&&e.code==='KeyE'&&this.nearbySeat()){this.leisureAction('sit');return;}
       if(this.parasail){if(firstPress&&(e.code==='KeyT'||e.code==='KeyE'))this.returnParasailing();if(firstPress&&e.code==='KeyV')this.toggleExploreView();if(firstPress&&e.code==='KeyC')this.recenterExploreCamera();return;}
@@ -2726,7 +2762,7 @@ export class LakelandEngine {
     this.materials?.waterUniforms.shoreMap.value?.dispose();
     if(this.materials)for(const m of Object.values(this.materials))if(m instanceof THREE.Material)m.dispose();
     this.exitAnimal(false);for(const a of this.animalSheep){a.root.removeFromParent();const gs=new Set<THREE.BufferGeometry>(),ms=new Set<THREE.Material>();a.root.traverse(o=>{if(o instanceof THREE.Mesh){gs.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])ms.add(m);}});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());}
-    this.endParasailing(false);this.pedestrians?.dispose();this.busService?.dispose();this.waterheadLife?.dispose();this.waterRipples?.dispose();disposeBoats(this.rowBoats);this.shop?.dispose();
+    this.endParasailing(false);this.pedestrians?.dispose();this.busService?.dispose();this.waterheadLife?.dispose();this.waterRipples?.dispose();disposeBoats(this.rowBoats);this.leaveShop();
     this.textures?.dispose();
     this.sound.dispose();
     this.sunLight?.shadow.dispose();

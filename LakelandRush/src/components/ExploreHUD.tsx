@@ -60,7 +60,7 @@ export function ExploreHUD(p:GameHUDProps){
   <div className="absolute flex items-start justify-between gap-2" style={{top:'max(10px, env(safe-area-inset-top))',left:'max(12px, env(safe-area-inset-left))',right:'max(12px, env(safe-area-inset-right))'}}>
    <button type="button" onClick={p.onOpenMap} aria-label="Open world map" className="pointer-events-auto flex items-start gap-2 text-left text-white">
     <span className="relative block h-[84px] w-[84px] sm:h-[104px] sm:w-[104px] shrink-0 overflow-hidden rounded-full border-2 border-white/40 bg-slate-950/70"><canvas ref={mapRef} width={116} height={116} className="h-full w-full"/><Map size={15} className="absolute bottom-2 right-3 text-white"/></span>
-    <span className="mt-1 max-w-[34vw] rounded-lg bg-slate-950/65 px-2 py-1.5"><span className="block truncate text-xs font-semibold">{hud.insideShop?'The Black Sheep Shop':hud.nearSettlement}</span>{!hud.insideShop&&!hud.cleanExploreMode&&hud.nearLandmark&&<span className="block truncate text-[10px] text-teal-100">{hud.nearLandmark}</span>}</span>
+    <span className="mt-1 max-w-[34vw] rounded-lg bg-slate-950/65 px-2 py-1.5"><span className="block truncate text-xs font-semibold">{hud.nearSettlement}</span>{!hud.insideShop&&!hud.cleanExploreMode&&hud.nearLandmark&&<span className="block truncate text-[10px] text-teal-100">{hud.nearLandmark}</span>}</span>
    </button>
    <div className="flex items-center gap-2 pointer-events-auto">
    {!hud.insideShop&&!hud.parasailing&&!hud.cruiseMode&&!hud.busMode&&!hud.animal&&!hud.leisureMode&&hud.waterMode!=='rowing'&&<button type="button" aria-label="Open 3D guide" className={control+' h-12 w-12 rounded-xl'} onClick={()=>{clear();p.onOpenGuide()}}><Navigation size={22}/></button>}
