@@ -291,7 +291,7 @@ export interface HudSnapshot {
   boatKind?:'rowboat'|'motorboat';
   canEnterShop?: boolean;
   nearPicnicDoor?: boolean;
-  picnicShelf?: {x:number;y:number};
+  picnicShelf?: {x:number;y:number;section?:string};
   picnicDoor?: {x:number;y:number};
   picnicIndoor?: boolean;
 }

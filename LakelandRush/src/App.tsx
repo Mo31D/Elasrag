@@ -9,7 +9,8 @@ import type {WorldChunkData} from './types/game';
 import { GameHUD } from './components/GameHUD';
 import {GuideOverlay} from './components/GuideOverlay';
 import {BusinessPanel} from './components/BusinessPanel';
-import {PicnicShelf} from './components/PicnicShelf';
+import {PicnicShelf,IceCreamMenu} from './components/PicnicShelf';
+import type {IceOrder} from './data/picnicCatalogue';
 import {BUSINESS_PROFILES,type BusinessProfile} from './data/businessProfiles';
 import {readGuideShare} from './geo/guideRouting';
 import { InteractiveMapModal } from './components/InteractiveMapModal';
@@ -106,7 +107,7 @@ export default function App() {
   const [showMapModal, setShowMapModal] = useState(false);
   const [showGuide,setShowGuide]=useState(false);
   const [business,setBusiness]=useState<BusinessProfile|null>(null);
-  const [showPicnicShelf,setShowPicnicShelf]=useState(false);
+  const [showPicnicShelf,setShowPicnicShelf]=useState<string|null>(null);
   const [guideKey,setGuideKey]=useState(0);
   const [guideClosing,setGuideClosing]=useState(false);
   const [guideInitial,setGuideInitial]=useState(()=>readGuideShare(window.location.href));
@@ -195,7 +196,7 @@ export default function App() {
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
       }
-      setShowMapModal(false);setShowGuide(false);setBusiness(null);setShowPicnicShelf(false);
+      setShowMapModal(false);setShowGuide(false);setBusiness(null);setShowPicnicShelf(null);
       setShowSettingsModal(false);
       setShowTutorialModal(false);
       setIsPhotoMode(false);
@@ -261,10 +262,12 @@ export default function App() {
   const closeGuide=useCallback(async(keep=false)=>{if(guideClosing)return;setGuideClosing(true);try{await engineRef.current?.closeGuide(keep);}finally{setShowGuide(false);setGuideClosing(false);setGuideInitial(null);}},[guideClosing]);
   const openGuide=()=>{if(engineRef.current?.openGuide())setShowGuide(true);};
   const closePicnicShelf=useCallback(()=>{
-    engineRef.current?.setBusinessPanel(false);setShowPicnicShelf(false);
+    engineRef.current?.setBusinessPanel(false);setShowPicnicShelf(null);
     requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>('[data-testid="picnic-shelf-marker"]')?.focus());
   },[]);
-  const openPicnicShelf=()=>{if(!hud.picnicShelf)return;engineRef.current?.setBusinessPanel(true);setShowPicnicShelf(true);};
+  const openPicnicShelf=()=>{if(!hud.picnicShelf)return;engineRef.current?.setBusinessPanel(true);setShowPicnicShelf(hud.picnicShelf.section??'mint');};
+  const openIceMenu=()=>{engineRef.current?.setBusinessPanel(true);setShowPicnicShelf('ice');};
+  const confirmIce=(order:IceOrder)=>{engineRef.current?.setBusinessPanel(false);setShowPicnicShelf(null);engineRef.current?.orderIceCream(order);};
   const closeBusiness=useCallback(()=>{engineRef.current?.setBusinessPanel(false);setBusiness(null);},[]);
   const openBusiness=(id:string)=>{const profile=BUSINESS_PROFILES[id];if(!profile)return;engineRef.current?.setBusinessPanel(true);setBusiness(profile);};
   const businessDirections=()=>{if(!business)return;const engine=engineRef.current;if(!engine)return;const from={id:'player',name:'Current location',x:hud.playerX,z:hud.playerZ};if(!showGuide&&!engine.openGuide())return;setGuideInitial({from,to:business.target,mode:'walk'});setGuideKey(k=>k+1);setShowGuide(true);closeBusiness();};
@@ -445,7 +448,7 @@ export default function App() {
           onToggleFlight={()=>engineRef.current?.toggleFreeFlight()}
           onWaterInteract={()=>engineRef.current?.interactWater()}
           onCruiseAction={action=>engineRef.current?.cruiseAction(action)}
-          onLeisureAction={action=>engineRef.current?.leisureAction(action)}
+          onLeisureAction={action=>action==='buy'?openIceMenu():engineRef.current?.leisureAction(action)}
           onTalkAttendant={()=>engineRef.current?.talkAttendant()}
           onParasail={()=>engineRef.current?.startParasailing()}
           onParasailReturn={()=>engineRef.current?.returnParasailing()}
@@ -481,8 +484,8 @@ export default function App() {
       )}
 
       {showGuide&&engineRef.current&&<GuideOverlay key={guideKey} onBusiness={openBusiness} engine={engineRef.current} player={{id:'player',name:'Current location',x:hud.playerX,z:hud.playerZ}} initial={guideInitial} onClose={keep=>void closeGuide(keep)} onFollow={target=>{setWaypoint(target);void closeGuide(true);}}/>}
-      {showPicnicShelf&&<PicnicShelf onClose={closePicnicShelf}/>}
-      {business&&<BusinessPanel profile={business} onClose={closeBusiness} onDirections={businessDirections} canBuy={!showGuide&&!!hud.canBuyIce} onVirtualBuy={()=>{closeBusiness();engineRef.current?.leisureAction('buy');}}/>}
+      {showPicnicShelf==='ice'?<IceCreamMenu onClose={closePicnicShelf} onConfirm={confirmIce}/>:showPicnicShelf&&<PicnicShelf sectionId={showPicnicShelf} onClose={closePicnicShelf}/>}
+      {business&&<BusinessPanel profile={business} onClose={closeBusiness} onDirections={businessDirections} canBuy={!showGuide&&!!hud.canBuyIce} onVirtualBuy={()=>{closeBusiness();openIceMenu();}}/>}
       {guideClosing&&<div className="fixed inset-0 z-40 bg-slate-950/70 flex items-center justify-center text-white">Returning to your location…</div>}
       {/* Pause & Photo Mode Modal */}
       {gameState === 'paused' && !showSettingsModal && !showMapModal && (

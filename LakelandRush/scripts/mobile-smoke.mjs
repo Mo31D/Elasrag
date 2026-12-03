@@ -157,7 +157,7 @@ try{
    await shelf.getByRole('button',{name:/Brown Kendal Mint Cake/}).click();
    const shopLink=shelf.getByRole('link',{name:/View on shop site/});
    assert.equal(await shopLink.getAttribute('href'),'https://www.lakesidepicnic.co.uk/products/brown-kendal-mint-cake-85g/index.html');
-   await shelf.getByTestId('picnic-pack-fallback').waitFor();
+   await shelf.getByTestId('picnic-pack-fallback').first().waitFor();
    await shelf.getByRole('button',{name:'Add to virtual basket'}).click();
    await shelf.getByText('1 virtual item',{exact:true}).waitFor();
    await page.screenshot({path:dir+'/picnic-product-shelf.png'});
@@ -169,9 +169,13 @@ try{
    console.log('PASS: shallow shop entry, interactive sweets shelf and offline image fallback');
 
    await buy.click({timeout:60000});
-   await page.getByRole('button',{name:'Cancel purchase',exact:true}).click();
+   const iceMenu=page.getByTestId('ice-cream-menu');
+   await iceMenu.getByRole('button',{name:'Close ice cream menu'}).click();
    await buy.waitFor({timeout:15000});
    await buy.click();
+   await iceMenu.getByRole('button',{name:'Mint Choc Chip',exact:true}).click();
+   await page.screenshot({path:dir+'/picnic-flavour-selector.png'});
+   await iceMenu.getByRole('button',{name:/Buy virtually/}).click();
    const purchaseStart=Date.now();
    await page.getByText('Buying ice cream…',{exact:true}).waitFor();
    await page.waitForFunction(()=>{

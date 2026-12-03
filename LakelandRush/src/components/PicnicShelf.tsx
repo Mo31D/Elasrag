@@ -1,57 +1,44 @@
-import {useEffect,useRef,useState} from 'react';
-import {ArrowUpRight,ShoppingBag,X} from 'lucide-react';
-
-const ORIGIN='https://www.lakesidepicnic.co.uk';
-const PRODUCTS=[
- {id:'romney-s-kendal-mint-cake-85g-bar',name:'White Kendal Mint Cake',size:'85 g',image:'/product-images/google-menu/romney-s-kendal-mint-cake-85g-bar.webp'},
- {id:'brown-kendal-mint-cake-85g',name:'Brown Kendal Mint Cake',size:'85 g',image:'/optimized/Mintcake/mintcake_brown.webp'},
- {id:'chocolate-covered-kendal-mint-cake-113g',name:'Chocolate-covered Kendal Mint Cake',size:'113 g',image:'/product-images/google-menu/chocolate-covered-kendal-mint-cake-113g.webp'},
-] as const;
-type ProductId=typeof PRODUCTS[number]['id'];
+import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {ArrowUpRight,ShoppingBag,X,ChevronLeft,ChevronRight,Check,IceCreamCone,CupSoda} from 'lucide-react';
+import {SHOP_ORIGIN,SHELF_SECTIONS,FLAVOURS,icePrice,flavour,type IceOrder,type FlavourId} from '../data/picnicCatalogue';
 const STORE='lakeland:picnic-demo-basket:v1';
-let basketFallback:ProductId[]=[];
-function readBasket():ProductId[]{
- try{const raw=sessionStorage.getItem(STORE);if(raw===null)return basketFallback;const parsed:unknown=JSON.parse(raw);if(Array.isArray(parsed))return PRODUCTS.map(p=>p.id).filter(id=>parsed.includes(id));}catch{/* Optional storage */}
- return basketFallback;
-}
-
-export function PicnicShelf({onClose}:{onClose:()=>void}){
+let fallback:string[]=[];
+const ids=new Set(SHELF_SECTIONS.flatMap(s=>s.products.map(p=>p.id)));
+function readBasket():string[]{try{const raw=sessionStorage.getItem(STORE);if(raw){const parsed:unknown=JSON.parse(raw);if(Array.isArray(parsed))return [...new Set(parsed.filter((id):id is string=>typeof id==='string'&&ids.has(id)))];}}catch{}return fallback;}
+function Frame({title,onClose,children,testId,closeLabel}:{title:string;onClose:()=>void;children:ReactNode;testId:string;closeLabel:string}){
  const ref=useRef<HTMLDialogElement>(null);
- const [selected,setSelected]=useState<ProductId>(PRODUCTS[0].id);
- const [basket,setBasket]=useState(readBasket);
- const [imageFailed,setImageFailed]=useState<Partial<Record<ProductId,boolean>>>({});
- const product=PRODUCTS.find(p=>p.id===selected)??PRODUCTS[0];
- const collected=basket.includes(product.id);
- useEffect(()=>{const modal=ref.current;if(!modal)return;modal.showModal();return()=>{if(modal.open)modal.close();};},[]);
- function toggle(){
-   const next=collected?basket.filter(id=>id!==product.id):[...basket,product.id];
-   basketFallback=next;setBasket(next);
-   try{sessionStorage.setItem(STORE,JSON.stringify(next));}catch{/* Demo still works without storage */}
- }
- return <dialog ref={ref} data-testid="picnic-shelf-dialog" aria-labelledby="picnic-shelf-title" aria-describedby="picnic-shelf-note" onCancel={e=>{e.preventDefault();onClose();}} onKeyDown={e=>e.stopPropagation()} className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_1.5rem)] max-w-xl overflow-y-auto overscroll-contain rounded-2xl border border-white/20 bg-slate-950 p-4 text-white shadow-2xl backdrop:bg-slate-950/65 sm:p-6">
-  <header className="flex items-start justify-between gap-3">
-   <div><p className="text-xs text-teal-200">Lakeside Picnic · Explore a shelf</p><h2 className="my-1 text-xl font-semibold" id="picnic-shelf-title">Romney’s Kendal Mint Cake</h2></div>
-   <button autoFocus type="button" aria-label="Close shelf" onClick={onClose} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/25 focus-visible:ring-2 focus-visible:ring-teal-300"><X size={21} aria-hidden="true"/></button>
-  </header>
-  <p id="picnic-shelf-note" className="mb-3 text-sm text-slate-300">Explore products from the shop catalogue. The virtual basket does not place an order or take payment.</p>
-  <div role="group" aria-label="Choose a product" className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-   {PRODUCTS.map(item=><button key={item.id} type="button" aria-pressed={selected===item.id} onClick={()=>setSelected(item.id)} className={'min-h-11 rounded-xl border px-3 py-2 text-left text-xs focus-visible:ring-2 focus-visible:ring-teal-300 '+(selected===item.id?'border-teal-200 bg-teal-300/15':'border-white/15 bg-white/5')}>
-    <span className="block font-semibold">{item.name}</span><span className="text-slate-300">{item.size}</span>
-   </button>)}
-  </div>
-  <div className="flex gap-3 rounded-xl border border-white/15 bg-white/5 p-3">
-   {imageFailed[product.id]
-    ? <div data-testid="picnic-pack-fallback" aria-hidden="true" className="grid h-20 w-20 shrink-0 place-items-center rounded-md bg-slate-800 px-2 sm:h-24 sm:w-24">
-       <div className={'w-full rounded-sm border border-amber-300/65 px-1 py-1.5 text-center text-[8px] font-semibold leading-tight '+(product.id===PRODUCTS[0].id?'bg-amber-50 text-stone-800':product.id===PRODUCTS[1].id?'bg-amber-900 text-amber-100':'bg-rose-950 text-amber-100')}>
-        <span className="block tracking-wide">KENDAL</span><span className="block">MINT CAKE</span>
-       </div>
-      </div>
-    : <img key={product.id} src={ORIGIN+product.image} alt="" loading="lazy" referrerPolicy="no-referrer" width="96" height="96" className="h-20 w-20 shrink-0 rounded-md bg-white object-contain sm:h-24 sm:w-24" onError={()=>setImageFailed(old=>({...old,[product.id]:true}))}/>}
-   <div className="min-w-0"><p className="font-semibold">{product.name} · {product.size}</p><a href={ORIGIN+'/products/'+product.id+'/index.html'} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-teal-200 underline decoration-teal-200/50 underline-offset-4 focus-visible:ring-2 focus-visible:ring-teal-300">View on shop site <ArrowUpRight size={14} aria-hidden="true"/><span className="sr-only"> (opens in a new tab)</span></a></div>
-  </div>
-  <footer className="mt-3 flex flex-wrap items-center gap-2">
-   <button type="button" onClick={toggle} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-teal-200 px-4 py-2 text-sm font-bold text-slate-950 focus-visible:ring-2 focus-visible:ring-white"><ShoppingBag size={17} aria-hidden="true"/>{collected?'Remove from virtual basket':'Add to virtual basket'}</button>
-   <span role="status" className="px-2 text-sm text-slate-300">{basket.length} virtual {basket.length===1?'item':'items'}</span>
-  </footer>
- </dialog>;
+ useEffect(()=>{const d=ref.current;if(!d)return;d.showModal();return()=>{if(d.open)d.close();};},[]);
+ return <dialog ref={ref} data-testid={testId} aria-label={title} onCancel={e=>{e.preventDefault();onClose();}} onKeyDown={e=>e.stopPropagation()} className="fixed inset-x-0 bottom-0 top-auto m-auto mb-2 max-h-[85dvh] w-[calc(100%_-_1rem)] max-w-3xl overflow-y-auto overscroll-contain rounded-2xl border border-white/20 bg-slate-950/95 p-3 text-white shadow-2xl backdrop:bg-black/20 sm:p-4">
+ <header className="mb-2 flex items-center justify-between gap-3"><h2 className="text-base font-semibold sm:text-lg">{title}</h2><button autoFocus type="button" aria-label={closeLabel} onClick={onClose} className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/25 focus-visible:ring-2 focus-visible:ring-teal-300"><X size={20}/></button></header>{children}</dialog>;
+}
+function Pack({image,name,color}:{image:string;name:string;color?:number}){
+ const [failed,setFailed]=useState(false);
+ return failed?<div data-testid="picnic-pack-fallback" className="grid h-full w-full place-items-center rounded-lg bg-slate-800 px-1 text-center text-[10px] font-semibold">{color!==undefined?<span className="h-12 w-12 rounded-full shadow-inner" style={{backgroundColor:'#'+color.toString(16).padStart(6,'0')}}/>:name}</div>:<img src={SHOP_ORIGIN+image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full rounded-lg bg-white object-contain" onError={()=>setFailed(true)}/>;
+}
+const tile='shrink-0 rounded-xl border p-1.5 text-left focus-visible:ring-2 focus-visible:ring-teal-200';
+export function PicnicShelf({sectionId='mint',onClose}:{sectionId?:string;onClose:()=>void}){
+ const [section,setSection]=useState(SHELF_SECTIONS.find(s=>s.id===sectionId)??SHELF_SECTIONS[0]);
+ const [index,setIndex]=useState(0),[basket,setBasket]=useState(readBasket);
+ const product=section.products[index]??section.products[0],collected=basket.includes(product.id);
+ const choose=(i:number)=>setIndex((i+section.products.length)%section.products.length);
+ function toggle(){const next=collected?basket.filter(id=>id!==product.id):[...basket,product.id];fallback=next;setBasket(next);try{sessionStorage.setItem(STORE,JSON.stringify(next));}catch{}}
+ return <Frame title={section.name} onClose={onClose} testId="picnic-shelf-dialog" closeLabel="Close shelf">
+ <div className="flex gap-1.5 overflow-x-auto pb-2">{SHELF_SECTIONS.map(s=><button key={s.id} type="button" aria-pressed={section.id===s.id} onClick={()=>{setSection(s);setIndex(0);}} className={'shrink-0 rounded-full border px-3 py-2 text-xs '+(section.id===s.id?'border-teal-300 bg-teal-900':'border-white/15 bg-white/5')}>{s.name}</button>)}</div>
+ <div className="flex items-center justify-between gap-2"><button type="button" aria-label="Previous product" onClick={()=>choose(index-1)} className="grid h-11 w-10 shrink-0 place-items-center rounded-full border border-white/20"><ChevronLeft/></button><div className="h-28 w-28 sm:h-36 sm:w-36"><Pack key={product.id} image={product.image} name={product.name}/></div><div className="min-w-0 flex-1"><h3 className="font-semibold">{product.name}</h3><p className="text-sm text-teal-200">{product.price}</p><a href={SHOP_ORIGIN+product.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1 text-xs text-slate-200">View on shop site <ArrowUpRight size={14}/></a></div><button type="button" aria-label="Next product" onClick={()=>choose(index+1)} className="grid h-11 w-10 shrink-0 place-items-center rounded-full border border-white/20"><ChevronRight/></button></div>
+ <div className="my-2 flex gap-2 overflow-x-auto overscroll-contain pb-2">{section.products.map((p,i)=><button key={p.id} type="button" aria-label={p.name} aria-pressed={i===index} onClick={()=>choose(i)} className={tile+' w-20 '+(i===index?'border-teal-200 bg-teal-900/50':'border-white/15 bg-white/5')}><div className="h-14"><Pack image={p.image} name={p.name}/></div><span className="mt-1 block truncate text-[10px]">{p.name}</span></button>)}</div>
+ <footer className="flex items-center justify-between gap-2"><span role="status" className="flex items-center gap-2 text-sm text-slate-300"><ShoppingBag size={17}/>{basket.length} virtual {basket.length===1?'item':'items'}</span><button type="button" onClick={toggle} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-200 px-3 py-2 text-sm font-bold text-slate-950">{collected?<Check size={17}/>:<ShoppingBag size={17}/>} {collected?'Remove from virtual basket':'Add to virtual basket'}</button></footer>
+ </Frame>;
+}
+export function IceCreamMenu({onClose,onConfirm}:{onClose:()=>void;onConfirm:(order:IceOrder)=>void}){
+ const [count,setCount]=useState(1),[vessel,setVessel]=useState<IceOrder['vessel']>('cone'),[selected,setSelected]=useState<FlavourId[]>([]),[active,setActive]=useState(0);
+ const select=(id:FlavourId)=>{setSelected(old=>{const a=old.slice();a[active]=id;return a;});if(active<count-1)setActive(active+1);};
+ const valid=Array.from({length:count},(_,i)=>selected[i]).every(Boolean);
+ const setSize=(n:number)=>{setCount(n);setActive(Math.min(active,n-1));setSelected(old=>old.slice(0,n));};
+ const f=selected[active]?flavour(selected[active]):null;
+ return <Frame title="Lakes Ice Cream" onClose={onClose} testId="ice-cream-menu" closeLabel="Close ice cream menu">
+ <div className="flex flex-wrap items-center gap-2"><div className="flex gap-1">{[1,2,3].map(n=><button key={n} type="button" aria-pressed={count===n} onClick={()=>setSize(n)} className={'rounded-lg border px-3 py-2 text-xs '+(count===n?'border-teal-200 bg-teal-900':'border-white/15')}>{['Single','Double','Triple'][n-1]} · £{(icePrice(n)/100).toFixed(2)}</button>)}</div><div className="ml-auto flex gap-1">{(['cone','tub'] as const).map(v=><button key={v} type="button" aria-label={v} aria-pressed={vessel===v} onClick={()=>setVessel(v)} className={'grid h-10 w-10 place-items-center rounded-lg border '+(vessel===v?'border-teal-200 bg-teal-900':'border-white/15')}>{v==='cone'?<IceCreamCone/>:<CupSoda/>}</button>)}</div></div>
+ <div className="my-2 flex items-center justify-center gap-3"><div className="flex w-24 shrink-0 flex-col items-center">{Array.from({length:count},(_,i)=>count-1-i).map(i=><button type="button" key={i} aria-label={'Scoop '+(i+1)} aria-pressed={active===i} onClick={()=>setActive(i)} className={'relative -mb-1 h-11 w-12 rounded-full border-2 shadow-inner '+(active===i?'border-teal-200':'border-white/30')} style={{backgroundColor:selected[i]?'#'+flavour(selected[i]).color.toString(16).padStart(6,'0'):'#334155'}}>{!selected[i]&&<span className="text-lg">+</span>}</button>)}<div className={vessel==='cone'?'h-12 w-12 bg-amber-700 [clip-path:polygon(0_0,100%_0,50%_100%)]':'h-9 w-14 rounded-b-xl border border-white/30 bg-slate-100'}/></div><div className="h-24 w-24 shrink-0">{f&&<Pack key={f.id} image={f.image} name={f.name} color={f.color}/>}</div><div className="min-w-0 flex-1"><p className="text-sm font-semibold">{f?.name??'Choose a flavour'}</p><p className="text-xs text-slate-300">Scoop {active+1} / {count}</p>{f&&<a href={SHOP_ORIGIN+f.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 text-xs text-teal-200">View flavour <ArrowUpRight size={13}/></a>}</div></div>
+ <div className="flex gap-2 overflow-x-auto overscroll-contain pb-2">{FLAVOURS.map(f=><button key={f.id} type="button" aria-label={f.name} aria-pressed={selected[active]===f.id} onClick={()=>select(f.id)} className={tile+' w-24 '+(selected[active]===f.id?'border-teal-200 bg-teal-900/50':'border-white/15 bg-white/5')}><div className="h-16"><Pack image={f.image} name={f.name} color={f.color}/></div><span className="mt-1 block text-[10px] leading-tight">{f.name}</span></button>)}</div>
+ <footer className="mt-2 flex items-center justify-between gap-2"><a href={SHOP_ORIGIN+'/allergens.html'} target="_blank" rel="noopener noreferrer" className="text-xs text-slate-300 underline">Allergens</a><button type="button" disabled={!valid} onClick={()=>onConfirm({flavours:selected.slice(0,count),vessel})} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-200 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-40"><IceCreamCone size={18}/> Buy virtually · £{(icePrice(count)/100).toFixed(2)}</button></footer>
+ </Frame>;
 }

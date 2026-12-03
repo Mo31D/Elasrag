@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import publicRealm from '../data/waterhead-public-realm.json';
 import {picnicFrame,solveArm,type Seat} from '../game/leisure';
 import type {RunnerRig} from './models';
+import {DEFAULT_ICE,flavour,type IceOrder,type FlavourId} from '../data/picnicCatalogue';
 import {createPicnicMenuBoard,PICNIC_MENU_ASSET} from './picnicMenuBoard';
 export type PicnicShop=ReturnType<typeof createPicnicShop>;
 export function waterfrontSeats(ground:(x:number,z:number)=>number):Seat[]{return publicRealm.furniture.filter(f=>f.kind==='bench').map(f=>({id:'bench-'+f.id,x:f.point[0],z:f.point[1],ground:ground(f.point[0],f.point[1]),height:.518,yaw:Math.PI-.47}));}
@@ -20,7 +21,26 @@ export function createPicnicShop(model:THREE.Object3D,b:{cx:number;cz:number;pts
  const seats:Seat[]=[1.81,6.845].map((u,i)=>({...f.at(u,-.61),id:'picnic-'+i,ground:base,height:.52,yaw:f.yaw+Math.PI}));
  return {model,group,frame:f,base,seats,setDoor(open:number){leaves[0].rotation.y=open*1.35;leaves[1].rotation.y=-open*1.35;},dispose(){menu.dispose();owned.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());group.removeFromParent();}};
 }
-export function createIceCream(){const root=new THREE.Group(),a=new THREE.MeshStandardMaterial({color:0xc58a49}),b=new THREE.MeshStandardMaterial({color:0xffe6b2});const cone=new THREE.Mesh(new THREE.ConeGeometry(.048,.17,16),a),scoop=new THREE.Mesh(new THREE.SphereGeometry(.065,16,12),b);cone.rotation.z=Math.PI;cone.position.y=.045;scoop.position.y=.132;root.add(cone,scoop);root.visible=false;return {root,scoop,dispose(){root.removeFromParent();cone.geometry.dispose();scoop.geometry.dispose();a.dispose();b.dispose();}};}
+export function createIceCream(initial:IceOrder=DEFAULT_ICE){
+ const root=new THREE.Group(),a=new THREE.MeshStandardMaterial({color:0xc58a49,roughness:.93}),cupMat=new THREE.MeshStandardMaterial({color:0xece8dc,roughness:.72});
+ const cone=new THREE.Mesh(new THREE.ConeGeometry(.048,.17,24),a);cone.rotation.z=Math.PI;cone.position.y=.045;
+ const cup=new THREE.Mesh(new THREE.CylinderGeometry(.062,.045,.095,24),cupMat);cup.position.y=.05;
+ const scoops=Array.from({length:3},()=>new THREE.Mesh(new THREE.SphereGeometry(.065,24,16),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96})));
+ const scoop=scoops[0];root.add(cone,cup,...scoops);root.visible=false;
+ let order=initial;
+ function paint(mesh:typeof scoop,id:FlavourId){
+   const f=flavour(id),p=mesh.geometry.getAttribute('position'),col=new Float32Array(p.count*3),base=new THREE.Color(f.color),accent=new THREE.Color(f.accent),c=new THREE.Color();
+   for(let i=0;i<p.count;i++){const v=Math.sin(p.getX(i)*363+p.getY(i)*271+p.getZ(i)*179)*43758.5453;const n=v-Math.floor(v);c.copy(base).lerp(accent,n>.87?.78:n*.15);col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b;}
+   mesh.geometry.setAttribute('color',new THREE.BufferAttribute(col,3));
+ }
+ function setMelt(fraction:number){
+   const n=order.flavours.length;
+   for(let i=0;i<3;i++){const m=scoops[i];m.visible=i<n;m.scale.setScalar(fraction);m.position.y=.095+.037*fraction+(i===0?n-1:i-1)*.087*fraction;}
+ }
+ function setOrder(next:IceOrder){order={flavours:[...next.flavours],vessel:next.vessel};cone.visible=order.vessel==='cone';cup.visible=!cone.visible;paint(scoop,order.flavours[order.flavours.length-1]);for(let i=1;i<order.flavours.length;i++)paint(scoops[i],order.flavours[i-1]);setMelt(1);}
+ setOrder(initial);
+ return {root,scoop,setOrder,setMelt,dispose(){root.removeFromParent();for(const m of [cone,cup,...scoops]){m.geometry.dispose();m.material.dispose();}}};
+}
 
 // Solve the wrist in body coordinates, then convert the forearm rotation to its parent's space.
 export function reachHand(rig:RunnerRig,side:0|1,target:THREE.Vector3){

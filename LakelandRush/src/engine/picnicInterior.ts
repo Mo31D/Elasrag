@@ -6,6 +6,7 @@ const ROOT=import.meta.env.BASE_URL+'assets/lakeside-picnic-v4/';
 import {picnicWalkable,PICNIC_PLACEMENTS,picnicPosition,PICNIC_VENDOR,PICNIC_FRONT_Z,PICNIC_DOOR_WIDTH,PICNIC_DOOR_HEIGHT,picnicFrontWall} from '../game/picnicLayout';
 import {layoutPicnicSampleStock} from './picnicStock';
 import {createIceCream,reachHand} from './leisure';
+import type {IceOrder} from '../data/picnicCatalogue';
 function disposeObjects(root:THREE.Object3D,borrowed:Set<THREE.Texture>){
   const gs=new Set<THREE.BufferGeometry>(),ms=new Set<THREE.Material>(),ts=new Set<THREE.Texture>();
   root.traverse(o=>{if(o instanceof THREE.Mesh){if(o instanceof THREE.InstancedMesh)o.dispose();gs.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])ms.add(m);}});
@@ -87,7 +88,7 @@ export async function createLakesidePicnicInterior(environment:THREE.Texture|nul
     scene.add(new THREE.HemisphereLight(0xfff4e5,0x726c62,2.1));
     const key=new THREE.DirectionalLight(0xfff1df,2.0);key.position.set(1,5,2);scene.add(key);
     const fill=new THREE.DirectionalLight(0xffe6cc,.72);fill.position.set(-2.8,3,-2);scene.add(fill);
-    return {scene,available:picnicWalkable,dispose,update(dt:number,time:number,x:number,z:number,serve=0,transfer=0){
+    return {scene,available:picnicWalkable,dispose,setIceOrder(order:IceOrder){cone.setOrder(order);},update(dt:number,time:number,x:number,z:number,serve=0,transfer=0){
       const dx=x-vendor.root.position.x,dz=z-vendor.root.position.z;
       const desired=Math.atan2(-dx,-dz),base=-Math.PI/2;
       const delta=Math.atan2(Math.sin(desired-base),Math.cos(desired-base));

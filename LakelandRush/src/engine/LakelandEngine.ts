@@ -23,7 +23,8 @@ import {highestSolid,blocksMove,cameraFraction,WALK_RADIUS,FLIGHT_RADIUS,CAMERA_
 import { createBlackSheepInterior } from './shopInterior';
 import {createLakesidePicnicInterior} from './picnicInterior';
 import {PICNIC_ENTRY, picnicServicePose} from '../game/picnicInteraction';
-import {PICNIC_TREATS_ANCHOR} from '../game/picnicLayout';
+import {PICNIC_TREATS_ANCHOR,PICNIC_COUNTER_AISLE_Z} from '../game/picnicLayout';
+import {DEFAULT_ICE,validIceOrder,type IceOrder} from '../data/picnicCatalogue';
 import navigation from '../data/ambleside-navigation.json';
 import { createAtmosphere } from './atmosphere';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -331,7 +332,8 @@ export class LakelandEngine {
   private waterheadLife:WaterheadLife|null=null;
   private leisureSeat:Seat|null=null;
   private seatTransition:{time:number;standing:boolean;x:number;y:number;z:number;yaw:number}|null=null;
-  private purchase:{t:number}|null=null;
+  private purchase:{t:number;from?:{x:number;z:number;time:number}}|null=null;
+  private iceOrder:IceOrder=DEFAULT_ICE;
   private picnicView:{yaw:number;pitch:number;first:boolean}|null=null;
   private iceRemaining=0;
   private iceContactError=Infinity;
@@ -1267,6 +1269,7 @@ export class LakelandEngine {
     void createLakesidePicnicInterior(this.scene.environment,this.textures.contactShadowMap,controller.signal).then(room=>{
       if(controller.signal.aborted||this.disposed||this.contextLost||this.picnicLoading!==controller||this.gameState!=='playing'){room.dispose();return;}
       this.shop=room;this.picnicRoom=room;this.shopKind='lakeside-picnic';this.inShop=true;this.updateTextureQuality(room.scene);
+      if(buying)room.setIceOrder(this.iceOrder);
       this.shopPosition.set(PICNIC_ENTRY[0],1.64,PICNIC_ENTRY[1]);
       this.exploreYaw=0;this.explorePitch=0;this.exploreSpeed=0;
       this.onWindowBlur();this.camera.position.copy(this.shopPosition);this.camera.lookAt(0,1.64,-1.62);
@@ -1301,13 +1304,28 @@ export class LakelandEngine {
   }
   private picnicShelfMarker(){
     if(this.shopKind!=='lakeside-picnic'||this.purchase||this.businessPanel||this.gameState!=='playing')return undefined;
-    const a=PICNIC_TREATS_ANCHOR;
-    if(Math.hypot(this.shopPosition.x-a.x,this.shopPosition.z-a.z)>3.2)return undefined;
-    const p=new THREE.Vector3(a.x,a.y,a.z);
+    const anchors=[{...PICNIC_TREATS_ANCHOR,section:'mint'},{x:3.60,y:1.45,z:-1.45,section:'toys'},{x:3.55,y:1.45,z:-3.45,section:'gifts'},{x:-.45,y:1.55,z:-3.40,section:'drinks'},{x:-3.22,y:1.40,z:-2.35,section:'coffee'},{x:2.85,y:1.30,z:-3.45,section:'treats'}];
     this.camera.updateMatrixWorld(true);
-    if(p.clone().applyMatrix4(this.camera.matrixWorldInverse).z>=0)return undefined;
-    p.project(this.camera);
-    return p.z>=-1&&p.z<=1&&Math.abs(p.x)<.87&&Math.abs(p.y)<.84?{x:(p.x+1)*50,y:(1-p.y)*50}:undefined;
+    for(const a of anchors){
+      if(Math.hypot(this.shopPosition.x-a.x,this.shopPosition.z-a.z)>3.2)continue;
+      const p=new THREE.Vector3(a.x,a.y,a.z);
+      if(p.clone().applyMatrix4(this.camera.matrixWorldInverse).z>=0)continue;
+      p.project(this.camera);
+      if(p.z>=-1&&p.z<=1&&Math.abs(p.x)<.87&&Math.abs(p.y)<.84)return {x:(p.x+1)*50,y:(1-p.y)*50,section:a.section};
+    }
+    return undefined;
+  }
+  private canOrderInside(){return this.shopKind==='lakeside-picnic'&&!this.purchase&&!this.businessPanel&&this.iceRemaining<=0&&this.gameState==='playing'&&Math.hypot(this.shopPosition.x+1.64,this.shopPosition.z-PICNIC_COUNTER_AISLE_Z)<1.05;}
+  public orderIceCream(order:IceOrder){
+    if(!validIceOrder(order)||this.iceRemaining>0)return;
+    if(!this.canOrderInside()&&!this.nearbyPicnic())return;
+    this.iceOrder={flavours:[...order.flavours],vessel:order.vessel};
+    this.ice?.setOrder(this.iceOrder);
+    if(this.canOrderInside()){
+      this.picnicRoom?.setIceOrder(this.iceOrder);
+      this.purchase={t:1.49,from:{x:this.shopPosition.x,z:this.shopPosition.z,time:0}};
+      this.onWindowBlur();this.pushHudSnapshot();
+    }else this.enterPicnic(true);
   }
   public toggleShop(): void {
     if(this.purchase||this.leisureSeat||this.animal)return;
@@ -1941,7 +1959,7 @@ export class LakelandEngine {
   public leisureAction(action:'buy'|'sit'|'stand'|'cancel'){
    if(action==='cancel'){this.cancelPurchase();return;}
    if(action==='stand'){this.standFromSeat();return;}
-   if(action==='buy'){if(this.nearbyPicnic())this.enterPicnic(true);return;}
+   if(action==='buy'){this.orderIceCream(DEFAULT_ICE);return;}
    else{const seat=this.nearbySeat();if(!seat)return;this.leisureSeat=seat;this.seatTransition={time:0,standing:false,x:this.playerX,y:this.playerY,z:this.playerZ,yaw:this.playerHeading};this.exploreFirst=false;this.explorePitch=0;this.exploreYaw=seat.yaw+Math.PI*.72;}
    this.onWindowBlur();this.playerVy=0;this.exploreSpeed=0;this.pushHudSnapshot();
   }
@@ -1968,6 +1986,7 @@ export class LakelandEngine {
   private updatePicnicPurchase(dt:number) {
     const p=this.purchase,room=this.picnicRoom;
     if(!p||!room)return;
+    if(p.from){p.from.time+=dt;const f=Math.min(1,p.from.time/.55),x=THREE.MathUtils.lerp(p.from.x,-1.64,f),z=THREE.MathUtils.lerp(p.from.z,PICNIC_COUNTER_AISLE_Z,f);if(room.available(x,z))this.shopPosition.set(x,1.64,z);this.camera.position.copy(this.shopPosition);this.camera.lookAt(this.shopPosition.x-1.4,1.41,this.shopPosition.z);room.update(dt,this.elapsedTime,this.shopPosition.x,this.shopPosition.z);if(f<1)return;p.from=undefined;}
     p.t+=dt;
     const pose=picnicServicePose(p.t);
     if(import.meta.env.VITE_ENABLE_CRUISE_TEST==='1')this.renderer.domElement.dataset.picnicService=p.t.toFixed(3);
@@ -1982,18 +2001,18 @@ export class LakelandEngine {
   private icePose(allow=false,serving=false){
    const visible=this.iceRemaining>0&&(allow||this.leisureAvailable())&&!this.attendantSelected;
    if(!visible){if(this.ice)this.ice.root.visible=false;return;}
-   const r=this.runner;this.ice??=createIceCream();const elbow=r.elbows[1];
+   const r=this.runner;this.ice??=createIceCream(this.iceOrder);const elbow=r.elbows[1];
    if(this.ice.root.parent!==elbow)elbow.add(this.ice.root);
    const lick=serving?0:lickAmount(this.elapsedTime);this.iceLick=lick;
    this.ice.root.visible=true;this.ice.root.position.set(0,-.238,0);
    const fraction=Math.max(.04,this.iceRemaining/ICE_SECONDS)**.5;
-   this.ice.scoop.scale.setScalar(fraction);this.ice.scoop.position.y=.095+.037*fraction;
+   this.ice.setMelt(fraction);
    // Set head pose before computing the actual lip position.
    r.headGroup.rotation.x=lick*.10;
    const mouth=new THREE.Vector3(0,-.075,-.102).applyQuaternion(r.headGroup.quaternion).add(r.headGroup.position);
    const up=new THREE.Vector3(0,1,0).applyQuaternion(r.bodyPivot.quaternion.clone().invert());
    const rest=new THREE.Vector3(.20,.22,serving?-.36:-.29);
-   const bite=new THREE.Vector3(...iceGripTarget([mouth.x,mouth.y,mouth.z],fraction,[up.x,up.y,up.z]));
+   const bite=new THREE.Vector3(...iceGripTarget([mouth.x,mouth.y,mouth.z],fraction,[up.x,up.y,up.z])).addScaledVector(up,-(this.ice.scoop.position.y-(.095+.037*fraction)));
    const hand=reachHand(r,1,rest.lerp(bite,lick));
    this.ice.root.quaternion.copy(r.bodyPivot.quaternion).multiply(r.rightArm.quaternion).multiply(elbow.quaternion).invert();
    this.iceContactError=Math.abs(hand.addScaledVector(up,this.ice.scoop.position.y).distanceTo(mouth)-.065*fraction);
@@ -2632,7 +2651,7 @@ export class LakelandEngine {
       animal:this.animal?{kind:this.animal.actor.kind,label:this.animal.p.label,energy:this.animal.p.energy?this.animal.energy/this.animal.p.energy:0,canFly:!!this.animal.p.fly,launch:this.animal.launch,landing:this.animal.landing,feeding:this.animal.feeding,wet:this.animal.wet}:undefined,
       flightBoost:this.flightBoost,
       nearbyBusiness:!this.inShop&&!this.purchase&&!this.parasail&&!this.cruiseRide&&!this.occupiedBoat&&!this.busService?.mode&&!this.animal&&this.loadedChunks.get('0_-1')?.picnic&&Math.hypot(this.playerX-PICNIC_PROFILE.target.x,this.playerZ-PICNIC_PROFILE.target.z)<30?PICNIC_PROFILE.id:undefined,
-      leisureMode:this.purchase?'buying':this.leisureSeat?'seated':undefined,canBuyIce:!!this.nearbyPicnic(),canSit:!!this.nearbySeat(),iceRemaining:this.iceRemaining,
+      leisureMode:this.purchase?'buying':this.leisureSeat?'seated':undefined,canBuyIce:!!this.nearbyPicnic()||this.canOrderInside(),canSit:!!this.nearbySeat(),iceRemaining:this.iceRemaining,
       cruiseMode:this.cruiseRide?.mode,canBoardCruise:this.canBoardCruise(),cruiseSpeedKmh:Math.abs(this.waterheadLife?.cruiseMotion?.speed??0)*3.6,
       waterMode:this.waterMode,fastSwim:this.fastSwim,accelerating:!!(this.occupiedBoat||this.busService?.mode==='driver'||this.cruiseRide?.mode==='captain')&&this.accelerating(),canBoardBoat:!!this.nearbyBoat(),boatKind:(this.occupiedBoat??this.nearbyBoat())?.kind,busMode:this.busService?.mode??undefined,canBoardBus:this.canBoardBus(),canDriveBus:this.busService?.canDrive,
       cleanExploreMode: !this.exploreLabels,
