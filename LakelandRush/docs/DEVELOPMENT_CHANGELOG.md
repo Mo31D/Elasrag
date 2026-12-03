@@ -1,6 +1,6 @@
 # Browser development changelog
 
-## V76 · 3 December 2026
+## V76 · 3 December 2026 · source commit `8ac1ec8`
 
 The 3D guide and Follow use a 3 px route with a 5 px casing and screen-sized endpoint symbols. The previous 3.2 m ribbon covered most of the road at close range. The walker has a shaped face, peaked cap, fitted shell and revised stride. New sheep, waterfowl and dog contours retain their articulated joints. The original geometry and colours are generated locally. [Matched browser captures and render counts](evidence/2026-12-03/V76/README.md).
 
