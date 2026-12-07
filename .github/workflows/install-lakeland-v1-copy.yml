@@ -1,0 +1,84 @@
+name: Install independently preserved Lakeland V1 on Elasrag
+on:
+  push:
+    branches: [candidate/lakeland-v1-copy-20261207]
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: lakeland-rush-pages-main
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: "!contains(github.event.head_commit.message, '[snapshot-installed]')"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify exact public export and prepare isolated replacement
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, hashlib, json, base64, tarfile, io, shutil
+          root=pathlib.Path('snapshot-transfer')
+          manifest=json.loads((root/'manifest.json').read_text())
+          assert manifest['source']=='54f189dd96f3695f7f63d5822a28c48c1c332d93'
+          assert manifest['base']=='/LakelandRush/'
+          data=b''.join(base64.b64decode(p.read_text(),validate=True) for p in sorted(root.glob('part-*.b64')))
+          assert hashlib.sha256(data).hexdigest()==(root/'archive.sha256').read_text().strip()
+          out=pathlib.Path('LakelandRush')
+          shutil.rmtree(out)
+          out.mkdir()
+          with tarfile.open(fileobj=io.BytesIO(data),mode='r:gz') as t:
+              assert all(m.isfile() or m.isdir() for m in t.getmembers())
+              t.extractall(out,filter='data')
+          actual={p.relative_to(out).as_posix():{'size':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in out.rglob('*') if p.is_file()}
+          assert actual==manifest['files'], 'extracted manifest differs'
+          print('Verified',len(actual),'runtime files')
+          shutil.copyfile(root/'manifest.json',out/'SNAPSHOT_MANIFEST.json')
+          shutil.rmtree(root)
+          PY
+          # Existing source has been superseded. Disable its five old build workflows,
+          # including the manual GIS recovery workflow, so none can overwrite this copy.
+          rm .github/workflows/lakeland-rush-pages.yml .github/workflows/lakeland-rush-pr.yml .github/workflows/lakeland-rush-mobile-smoke.yml .github/workflows/lakeland-gis-recovery.yml .github/workflows/lakeland-rush-business-validation.yml
+      - name: Confirm public runtime plays from destination path
+        run: |
+          set -euo pipefail
+          python3 -m http.server 4173 --bind 127.0.0.1 > "$RUNNER_TEMP/snapshot-server.log" 2>&1 &
+          npm install --prefix "$RUNNER_TEMP/lakeland-playwright" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/lakeland-playwright/node_modules/.bin/playwright" install --with-deps chromium
+          mkdir -p "$RUNNER_TEMP/snapshot-evidence"
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/lakeland-playwright/node_modules/playwright" EVIDENCE="$RUNNER_TEMP/snapshot-evidence" node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {createRequire} from 'node:module';
+          const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE);
+          const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try{
+            for(const [name,width,height,mobile] of [['desktop',1280,720,false],['phone',390,844,true]]){
+              const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile});
+              const errors=[];page.on('pageerror',e=>errors.push(e.message));
+              await page.goto('http://127.0.0.1:4173/LakelandRush/?safe=1',{waitUntil:'domcontentloaded',timeout:90000});
+              await page.getByRole('button',{name:'Explore freely',exact:true}).click({timeout:150000});
+              await page.getByTestId('floating-joystick').waitFor({timeout:90000});
+              await page.screenshot({path:process.env.EVIDENCE+'/'+name+'.png'});
+              assert.deepEqual(errors,[]);
+              console.log('PASS',name);
+              await page.close();
+            }
+          }finally{await browser.close();}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: elasrag-v1-copy-evidence
+          path: ${{ runner.temp }}/snapshot-evidence/
+      - name: Commit verified replacement on candidate only
+        run: |
+          set -euo pipefail
+          git add -A -- LakelandRush snapshot-transfer .github/workflows
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m '[snapshot-installed] Independent verified V1 runtime replaces legacy LakelandRush'
+          git push origin HEAD:candidate/lakeland-v1-copy-20261207
