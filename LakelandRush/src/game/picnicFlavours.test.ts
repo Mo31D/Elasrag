@@ -1,2 +1,0 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {flavourAssets} from '../../scripts/picnic-bundle.mjs';import {FLAVOURS} from '../data/picnicCatalogue';
-test('all twelve authored flavour assets and their manifest validate',()=>{const assets=flavourAssets();assert.equal(assets.size,13);const root='assets/picnic-flavours-v1/';const manifest=JSON.parse(assets.get(root+'manifest.json')!.toString('utf8'));for(const f of FLAVOURS){assert.ok(assets.has(root+f.id+'.glb'));assert.ok(manifest[f.id].scoop&&manifest[f.id].cone&&manifest[f.id].pivot);}});

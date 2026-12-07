@@ -1,7 +1,0 @@
-# Lakeside Picnic v4 J9 — browser interior
-
-Source: owner-provided `Lakeside_Picnic_J9_Runtime_Assets.zip`, committed to main 2cd77208. The Vite plugin extracts only seven whitelisted entries and emits versioned runtime assets; no new dependency or startup GLB requests.
-
-Entry: walk to the existing Lakeside Picnic doorway and use Enter shop. E at the existing ice-cream purchase position retains the legacy purchase sequence. Leave shop or E exits the independent first-person interior. Existing exterior/door geometry is unchanged. The separate scene pauses outdoor actor updates and only renders the shop; the outdoor world remains resident for fast return. Interior mesh, texture and material resources are disposed on exit, cancellation or reset. The stock room is excluded, and fixture collision rectangles are based on supplied model bounds. The J9 cabinet is included in the fixed fixtures; no duplicate freezer is loaded. The vendor uses the existing player rig with a separate apron, no backpack, and limited turning toward customers.
-
-Known limitations: outdoor aperture preview is simplified, not an exact reconstruction; the old automatic outdoor ice-cream purchase sequence is retained and has not been connected to the new interior vendor. Sample products are not the real catalogue; slot capacity metadata in the ZIP defaults to one. Measurements are game-scale estimates. CI and device acceptance are required before claiming the release works. No change to Unity or the other site projects.
