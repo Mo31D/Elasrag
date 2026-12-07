@@ -60,10 +60,19 @@ jobs:
               const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile});
               const errors=[];page.on('pageerror',e=>errors.push(e.message));
               await page.goto('http://127.0.0.1:4173/LakelandRush/?safe=1',{waitUntil:'domcontentloaded',timeout:90000});
-              await page.getByRole('button',{name:'Explore freely',exact:true}).click({timeout:150000});
-              await page.getByTestId('floating-joystick').waitFor({timeout:90000});
-              await page.screenshot({path:process.env.EVIDENCE+'/'+name+'.png'});
-              assert.deepEqual(errors,[]);
+              try{
+                await page.getByRole('button',{name:'Explore freely',exact:true}).click({timeout:150000});
+                await page.waitForFunction(()=>document.body.dataset.state==='playing',{},{timeout:90000});
+                await page.getByTestId('world-renderer').waitFor({state:'visible',timeout:90000});
+                await page.getByRole('button',{name:'Open world map'}).waitFor({timeout:90000});
+                if(mobile)await page.getByTestId('floating-joystick').waitFor({timeout:90000});
+                await page.screenshot({path:process.env.EVIDENCE+'/'+name+'.png'});
+                assert.deepEqual(errors,[]);
+              }catch(e){
+                console.error('BROWSER_FAILURE',name,JSON.stringify(errors),await page.locator('body').innerText());
+                await page.screenshot({path:process.env.EVIDENCE+'/'+name+'-failure.png'}).catch(()=>{});
+                throw e;
+              }
               console.log('PASS',name);
               await page.close();
             }
